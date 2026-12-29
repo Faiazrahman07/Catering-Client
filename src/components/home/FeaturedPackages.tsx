@@ -78,26 +78,23 @@ const FeaturedPackages = () => {
           </Link>
         </div>
 
-        {/* Loading State */}
         {loading && (
           <div className="flex justify-center py-16">
             <Loader2 className="animate-spin text-teal-500" size={35} />
           </div>
         )}
 
-        {/* Error State */}
+   
         {!loading && error && (
           <p className="py-10 text-center text-red-400">{error}</p>
         )}
 
-        {/* Empty State */}
         {!loading && !error && packages.length === 0 && (
           <p className="py-16 text-center text-slate-400">
             No catering packages are available right now.
           </p>
         )}
 
-        {/* Package Cards */}
         {!loading && !error && packages.length > 0 && (
           <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
             {packages.map((pkg) => (
