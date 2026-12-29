@@ -1,10 +1,10 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #172033;
-  --primary: #0f766e;
-  --secondary: #f0fdfa;
+  --background: #09090b;
+  --foreground: #ffffff;
+  --primary: #14b8a6;
+  --secondary: #18181b;
 }
 
 * {

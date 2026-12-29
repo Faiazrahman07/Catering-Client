@@ -18,7 +18,7 @@ const HeroSection = () => {
             <span className="text-teal-700">Special Moments</span>
           </h1>
 
-          <p className="mt-6 max-w-lg text-base leading-8 text-slate-">
+          <p className="mt-6 max-w-lg text-base leading-8 text-black">
             From intimate gatherings to grand celebrations, discover catering
             experiences designed around your taste, budget, and special occasion.
           </p>
