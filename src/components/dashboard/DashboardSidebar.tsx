@@ -11,6 +11,7 @@ import {
   CreditCard,
   Star,
   Folder,
+  ShieldCheck,
   X,
 } from "lucide-react";
 
@@ -42,12 +43,12 @@ const menuItems: Record<
 
   Admin: [
     { name: "Overview", href: "/dashboard/admin", icon: LayoutDashboard },
-    { name: "Users", href: "/dashboard/admin/users", icon: Users },
-    { name: "Packages", href: "/dashboard/admin/packages", icon: Package },
-    { name: "Categories", href: "/dashboard/admin/categories", icon: Folder },
-    { name: "Bookings", href: "/dashboard/admin/bookings", icon: CalendarDays },
+    { name: "Manage Managers", href: "/dashboard/admin/managers", icon: ShieldCheck },
+    { name: "Manage Customers", href: "/dashboard/admin/customers", icon: Users },
+    { name: "Manage Packages", href: "/dashboard/admin/packages", icon: Package },
+    { name: "Manage Categories", href: "/dashboard/admin/categories", icon: Folder },
+    { name: "Manage Bookings", href: "/dashboard/admin/bookings", icon: CalendarDays },
     { name: "Transactions", href: "/dashboard/admin/transactions", icon: CreditCard },
-    { name: "Settings", href: "/dashboard/admin/settings", icon: Settings },
   ],
 };
 
