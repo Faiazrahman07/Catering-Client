@@ -36,7 +36,7 @@ const menuItems: Record<
     { name: "Overview", href: "/dashboard/manager", icon: LayoutDashboard },
     { name: "My Packages", href: "/dashboard/manager/packages", icon: Package },
     { name: "Bookings", href: "/dashboard/manager/bookings", icon: CalendarDays },
-    { name: "Reviews", href: "/dashboard/manager/reviews", icon: Star },
+    { name: "Payments & Revenue", href: "/dashboard/manager/payments", icon: CreditCard },
     { name: "Profile", href: "/dashboard/manager/profile", icon: Settings },
   ],
 
