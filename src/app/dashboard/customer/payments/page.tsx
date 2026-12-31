@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import { authClient } from "@/lib/auth-client";
 import {
   CreditCard,
   CheckCircle2,
@@ -30,11 +31,22 @@ export default function CustomerPaymentsPage() {
   useEffect(() => {
     const fetchPayments = async () => {
       try {
+        const { data, error: tokenError } = await authClient.token();
+
+        if (tokenError || !data?.token) {
+          throw new Error(
+            "Unable to generate authentication token. Please login again."
+          );
+        }
+
         const response = await fetch(
           `${process.env.NEXT_PUBLIC_API_URL}/api/payments/my-payments`,
           {
             method: "GET",
             credentials: "include",
+            headers: {
+              Authorization: `Bearer ${data.token}`,
+            },
           }
         );
 

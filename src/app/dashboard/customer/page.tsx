@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import CustomerNotificationsPanel from "@/components/dashboard/CustomerNotificationsPanel";
 import { NOTIFICATIONS_UPDATED_EVENT } from "@/components/dashboard/CustomerNotificationWatcher";
+import { authClient } from "@/lib/auth-client";
 import {
   parseJsonSafely,
   sanitizeApiMessage,
@@ -36,12 +37,23 @@ export default function CustomerDashboardPage() {
 
   const fetchMyBookings = useCallback(async (silent = false) => {
     try {
+      const { data, error: tokenError } = await authClient.token();
+
+      if (tokenError || !data?.token) {
+        throw new Error(
+          "Unable to generate authentication token. Please login again."
+        );
+      }
+
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/api/bookings/my-bookings`,
         {
           method: "GET",
           credentials: "include",
           cache: "no-store",
+          headers: {
+            Authorization: `Bearer ${data.token}`,
+          },
         }
       );
 

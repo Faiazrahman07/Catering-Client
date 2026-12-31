@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import { authClient } from "@/lib/auth-client";
 import {
   getFriendlyErrorMessage,
   parseJsonSafely,
@@ -64,11 +65,22 @@ export default function BookingDetailsPage() {
     if (!id) return;
 
     try {
+      const { data, error: tokenError } = await authClient.token();
+
+      if (tokenError || !data?.token) {
+        throw new Error(
+          "Unable to generate authentication token. Please login again."
+        );
+      }
+
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/api/bookings/${encodeURIComponent(id)}`,
         {
           credentials: "include",
           cache: "no-store",
+          headers: {
+            Authorization: `Bearer ${data.token}`,
+          },
         }
       );
 
@@ -121,10 +133,21 @@ export default function BookingDetailsPage() {
       setReviewLoading(true);
 
       try {
+        const { data, error: tokenError } = await authClient.token();
+
+        if (tokenError || !data?.token) {
+          throw new Error(
+            "Unable to generate authentication token. Please login again."
+          );
+        }
+
         const response = await fetch(
           `${process.env.NEXT_PUBLIC_API_URL}/api/reviews/my-reviews`,
           {
             credentials: "include",
+            headers: {
+              Authorization: `Bearer ${data.token}`,
+            },
           }
         );
 
@@ -158,12 +181,21 @@ export default function BookingDetailsPage() {
       setPaymentLoading(true);
       setPaymentError("");
 
+      const { data, error: tokenError } = await authClient.token();
+
+      if (tokenError || !data?.token) {
+        throw new Error(
+          "Unable to generate authentication token. Please login again."
+        );
+      }
+
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/api/payments/initiate`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            Authorization: `Bearer ${data.token}`,
           },
           credentials: "include",
           body: JSON.stringify({
@@ -237,12 +269,21 @@ export default function BookingDetailsPage() {
       setReviewError("");
       setReviewMessage("");
 
+      const { data, error: tokenError } = await authClient.token();
+
+      if (tokenError || !data?.token) {
+        throw new Error(
+          "Unable to generate authentication token. Please login again."
+        );
+      }
+
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/api/reviews`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            Authorization: `Bearer ${data.token}`,
           },
           credentials: "include",
           body: JSON.stringify({

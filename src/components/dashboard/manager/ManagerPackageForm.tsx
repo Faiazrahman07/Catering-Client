@@ -439,7 +439,6 @@ export default function ManagerPackageForm({
         )}
       </div>
 
-      {/* Pricing & Guests */}
       <div className="grid gap-6 md:grid-cols-3">
         <div>
           <label htmlFor="price-per-person" className={labelClass}>

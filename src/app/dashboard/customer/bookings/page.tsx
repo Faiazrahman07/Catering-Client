@@ -5,6 +5,7 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { NOTIFICATIONS_UPDATED_EVENT } from "@/components/dashboard/CustomerNotificationWatcher";
+import { authClient } from "@/lib/auth-client";
 import {
   getFriendlyErrorMessage,
   parseJsonSafely,
@@ -41,11 +42,22 @@ export default function CustomerBookingsPage() {
 
   const fetchBookings = useCallback(async (silent = false) => {
     try {
+      const { data, error: tokenError } = await authClient.token();
+
+      if (tokenError || !data?.token) {
+        throw new Error(
+          "Unable to generate authentication token. Please login again."
+        );
+      }
+
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/api/bookings/my-bookings`,
         {
           credentials: "include",
           cache: "no-store",
+          headers: {
+            Authorization: `Bearer ${data.token}`,
+          },
         }
       );
 
@@ -115,11 +127,22 @@ export default function CustomerBookingsPage() {
       setCancellingId(bookingId);
       setMessage("");
 
+      const { data, error: tokenError } = await authClient.token();
+
+      if (tokenError || !data?.token) {
+        throw new Error(
+          "Unable to generate authentication token. Please login again."
+        );
+      }
+
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/api/bookings/${encodeURIComponent(bookingId)}/cancel`,
         {
           method: "PATCH",
           credentials: "include",
+          headers: {
+            Authorization: `Bearer ${data.token}`,
+          },
         }
       );
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import { authClient } from "@/lib/auth-client";
 import {
   getFriendlyErrorMessage,
   parseJsonSafely,
@@ -31,11 +32,22 @@ export default function CustomerReviewsPage() {
 
   const fetchReviews = useCallback(async () => {
     try {
+      const { data, error: tokenError } = await authClient.token();
+
+      if (tokenError || !data?.token) {
+        throw new Error(
+          "Unable to generate authentication token. Please login again."
+        );
+      }
+
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/api/reviews/my-reviews`,
         {
           credentials: "include",
           cache: "no-store",
+          headers: {
+            Authorization: `Bearer ${data.token}`,
+          },
         }
       );
 

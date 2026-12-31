@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import { authClient } from "@/lib/auth-client";
 import {
   getFriendlyErrorMessage,
   parseJsonSafely,
@@ -208,12 +209,21 @@ export default function BookingPage() {
     try {
       setSubmitting(true);
 
+      const { data, error: tokenError } = await authClient.token();
+
+      if (tokenError || !data?.token) {
+        throw new Error(
+          "Unable to generate authentication token. Please login again."
+        );
+      }
+
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/api/bookings`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            Authorization: `Bearer ${data.token}`,
           },
           credentials: "include",
           body: JSON.stringify({

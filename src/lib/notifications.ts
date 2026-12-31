@@ -3,6 +3,7 @@ import {
   sanitizeApiMessage,
   getFriendlyErrorMessage,
 } from "./api-error";
+import { authClient } from "./auth-client";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -34,11 +35,22 @@ export interface NotificationsResult {
 export async function fetchNotifications(
   limit = 30
 ): Promise<NotificationsResult> {
+  const { data, error } = await authClient.token();
+
+  if (error || !data?.token) {
+    throw new Error(
+      "Unable to generate authentication token. Please login again."
+    );
+  }
+
   const response = await fetch(
     `${API_URL}/api/notifications?limit=${encodeURIComponent(String(limit))}`,
     {
       credentials: "include",
       cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${data.token}`,
+      },
     }
   );
 
@@ -67,11 +79,22 @@ export async function fetchNotifications(
 export async function markNotificationRead(
   notificationId: string
 ): Promise<void> {
+  const { data, error } = await authClient.token();
+
+  if (error || !data?.token) {
+    throw new Error(
+      "Unable to generate authentication token. Please login again."
+    );
+  }
+
   const response = await fetch(
     `${API_URL}/api/notifications/${encodeURIComponent(notificationId)}/read`,
     {
       method: "PATCH",
       credentials: "include",
+      headers: {
+        Authorization: `Bearer ${data.token}`,
+      },
     }
   );
 
@@ -85,9 +108,20 @@ export async function markNotificationRead(
 }
 
 export async function markAllNotificationsRead(): Promise<void> {
+  const { data, error } = await authClient.token();
+
+  if (error || !data?.token) {
+    throw new Error(
+      "Unable to generate authentication token. Please login again."
+    );
+  }
+
   const response = await fetch(`${API_URL}/api/notifications/read-all`, {
     method: "PATCH",
     credentials: "include",
+    headers: {
+      Authorization: `Bearer ${data.token}`,
+    },
   });
 
   const result = await parseJsonSafely<ApiResult<unknown>>(response);

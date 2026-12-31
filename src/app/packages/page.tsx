@@ -51,14 +51,13 @@ export default function PackagesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Search and Filter States
+
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [sort, setSort] = useState("newest");
 
-  // Pagination State
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState<Pagination>({
     currentPage: 1,
@@ -69,7 +68,7 @@ export default function PackagesPage() {
 
   const [retryCount, setRetryCount] = useState(0);
 
-  // Fetch Categories
+ 
   useEffect(() => {
     const fetchCategories = async () => {
       try {
@@ -94,7 +93,7 @@ export default function PackagesPage() {
     void fetchCategories();
   }, []);
 
-  // Fetch Packages with Search, Filters, Sorting and Pagination
+
   const fetchPackages = useCallback(
     async (signal: AbortSignal) => {
       try {
@@ -186,7 +185,7 @@ export default function PackagesPage() {
     [search, categoryId, minPrice, maxPrice, sort, page]
   );
 
-  // Fetch whenever search/filter/sort/page changes
+ 
   useEffect(() => {
     const controller = new AbortController();
 
@@ -200,7 +199,6 @@ export default function PackagesPage() {
     };
   }, [fetchPackages, retryCount]);
 
-  // Reset page when filters change
   const handleSearchChange = (value: string) => {
     setSearch(value);
     setPage(1);
@@ -400,14 +398,14 @@ export default function PackagesPage() {
           )}
         </div>
 
-        {/* Loading State */}
+    
         {loading && (
           <div className="flex justify-center py-20">
             <Loader2 className="animate-spin text-teal-500" size={40} />
           </div>
         )}
 
-        {/* Error State */}
+        
         {!loading && error && (
           <div className="mx-auto max-w-md rounded-xl border border-red-500/20 bg-red-500/10 p-6 text-center">
             <p className="text-red-400">{error}</p>
@@ -423,14 +421,14 @@ export default function PackagesPage() {
           </div>
         )}
 
-        {/* Invalid Price Range */}
+   
         {!loading && !error && invalidPriceRange && (
           <p className="py-16 text-center text-slate-400">
             Please enter a valid price range.
           </p>
         )}
 
-        {/* Empty State */}
+   
         {!loading &&
           !error &&
           !invalidPriceRange &&
@@ -477,7 +475,7 @@ export default function PackagesPage() {
                     key={pkg._id}
                     className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 transition duration-300 hover:-translate-y-1 hover:border-teal-600"
                   >
-                    {/* Package Image */}
+                    
                     {pkg.image ? (
                       <img
                         src={pkg.image}

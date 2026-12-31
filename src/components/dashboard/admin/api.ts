@@ -1,3 +1,4 @@
+import { authClient } from "@/lib/auth-client";
 import type {
   AdminBooking,
   AdminCategory,
@@ -15,20 +16,39 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
+interface ApiRequestOptions extends RequestInit {
+  requiresAuth?: boolean;
+}
+
 async function apiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  { requiresAuth = true, ...options }: ApiRequestOptions = {}
 ): Promise<ApiResponse<T>> {
   const isJsonBody = options.body !== undefined && options.body !== null;
 
   let response: Response;
 
   try {
+    let authHeader: Record<string, string> = {};
+
+    if (requiresAuth) {
+      const { data, error } = await authClient.token();
+
+      if (error || !data?.token) {
+        throw new Error(
+          "Unable to generate authentication token. Please login again."
+        );
+      }
+
+      authHeader = { Authorization: `Bearer ${data.token}` };
+    }
+
     response = await fetch(`${API_URL}${path}`, {
       ...options,
       credentials: "include",
       headers: {
         ...(isJsonBody ? { "Content-Type": "application/json" } : {}),
+        ...authHeader,
         ...(options.headers || {}),
       },
     });
@@ -116,7 +136,9 @@ export async function getManagerBookingsForAdmin(
 }
 
 export async function getPublicPackages(): Promise<AdminPackage[]> {
-  const result = await apiRequest<AdminPackage[]>("/api/packages");
+  const result = await apiRequest<AdminPackage[]>("/api/packages", {
+    requiresAuth: false,
+  });
   return asArray(result.data);
 }
 
@@ -131,7 +153,9 @@ export async function getAdminPayments(): Promise<AdminPayment[]> {
 }
 
 export async function getAdminCategories(): Promise<AdminCategory[]> {
-  const result = await apiRequest<AdminCategory[]>("/api/category");
+  const result = await apiRequest<AdminCategory[]>("/api/category", {
+    requiresAuth: false,
+  });
   return asArray(result.data);
 }
 

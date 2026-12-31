@@ -1,3 +1,5 @@
+import { authClient } from "@/lib/auth-client";
+
 import type {
   ApiResponse,
   Category,
@@ -6,6 +8,7 @@ import type {
   ManagerPayment,
   PackagePayload,
 } from "./types";
+
 import {
   getFriendlyErrorMessage,
   parseJsonSafely,
@@ -14,20 +17,40 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
+interface ApiRequestOptions extends RequestInit {
+  requiresAuth?: boolean;
+}
+
 async function apiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  { requiresAuth = true, ...options }: ApiRequestOptions = {}
 ): Promise<ApiResponse<T>> {
   const isJsonBody = options.body !== undefined && options.body !== null;
 
   let response: Response;
 
   try {
+    let authHeader: Record<string, string> = {};
+
+    if (requiresAuth) {
+      const { data, error } = await authClient.token();
+
+      if (error || !data?.token) {
+        throw new Error(
+          "Unable to generate authentication token. Please login again."
+        );
+      }
+
+      // Send JWT with API request
+      authHeader = { Authorization: `Bearer ${data.token}` };
+    }
+
     response = await fetch(`${API_URL}${path}`, {
       ...options,
       credentials: "include",
       headers: {
         ...(isJsonBody ? { "Content-Type": "application/json" } : {}),
+        ...authHeader,
         ...(options.headers || {}),
       },
     });
@@ -113,7 +136,9 @@ export async function getManagerPayments(): Promise<ManagerPayment[]> {
 }
 
 export async function getCategories(): Promise<Category[]> {
-  const result = await apiRequest<Category[]>("/api/category");
+  const result = await apiRequest<Category[]>("/api/category", {
+    requiresAuth: false,
+  });
 
   return Array.isArray(result.data) ? result.data : [];
 }
