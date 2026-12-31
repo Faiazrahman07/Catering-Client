@@ -68,7 +68,7 @@ export default function ContactPage() {
     // No contact backend endpoint exists yet.
     // Do not show a fake successful submission.
 
-    toast.info(
+    toast(
       "Your message form is ready, but message delivery is not connected yet."
     );
   };
