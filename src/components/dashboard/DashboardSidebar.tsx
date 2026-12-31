@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -13,6 +14,7 @@ import {
   Folder,
   ShieldCheck,
   X,
+  Bot,
 } from "lucide-react";
 
 interface DashboardSidebarProps {
@@ -26,29 +28,102 @@ const menuItems: Record<
   { name: string; href: string; icon: React.ElementType }[]
 > = {
   Customer: [
-    { name: "Overview", href: "/dashboard/customer", icon: LayoutDashboard },
-    { name: "My Bookings", href: "/dashboard/customer/bookings", icon: CalendarDays },
-    { name: "Payments", href: "/dashboard/customer/payments", icon: CreditCard },
-    { name: "My Reviews", href: "/dashboard/customer/reviews", icon: Star },
-    { name: "Profile", href: "/dashboard/customer/profile", icon: Settings },
+    {
+      name: "Overview",
+      href: "/dashboard/customer",
+      icon: LayoutDashboard,
+    },
+    {
+      name: "My Bookings",
+      href: "/dashboard/customer/bookings",
+      icon: CalendarDays,
+    },
+    {
+      name: "Payments",
+      href: "/dashboard/customer/payments",
+      icon: CreditCard,
+    },
+    {
+      name: "My Reviews",
+      href: "/dashboard/customer/reviews",
+      icon: Star,
+    },
+    {
+      name: "CaterPro Assistant",
+      href: "/dashboard/customer/assistant",
+      icon: Bot,
+    },
+    {
+      name: "Profile",
+      href: "/dashboard/customer/profile",
+      icon: Settings,
+    },
   ],
 
   CateringManager: [
-    { name: "Overview", href: "/dashboard/manager", icon: LayoutDashboard },
-    { name: "My Packages", href: "/dashboard/manager/packages", icon: Package },
-    { name: "Bookings", href: "/dashboard/manager/bookings", icon: CalendarDays },
-    { name: "Payments & Revenue", href: "/dashboard/manager/payments", icon: CreditCard },
-    { name: "Profile", href: "/dashboard/manager/profile", icon: Settings },
+    {
+      name: "Overview",
+      href: "/dashboard/manager",
+      icon: LayoutDashboard,
+    },
+    {
+      name: "My Packages",
+      href: "/dashboard/manager/packages",
+      icon: Package,
+    },
+    {
+      name: "Bookings",
+      href: "/dashboard/manager/bookings",
+      icon: CalendarDays,
+    },
+    {
+      name: "Payments & Revenue",
+      href: "/dashboard/manager/payments",
+      icon: CreditCard,
+    },
+    {
+      name: "Profile",
+      href: "/dashboard/manager/profile",
+      icon: Settings,
+    },
   ],
 
   Admin: [
-    { name: "Overview", href: "/dashboard/admin", icon: LayoutDashboard },
-    { name: "Manage Managers", href: "/dashboard/admin/managers", icon: ShieldCheck },
-    { name: "Manage Customers", href: "/dashboard/admin/customers", icon: Users },
-    { name: "Manage Packages", href: "/dashboard/admin/packages", icon: Package },
-    { name: "Manage Categories", href: "/dashboard/admin/categories", icon: Folder },
-    { name: "Manage Bookings", href: "/dashboard/admin/bookings", icon: CalendarDays },
-    { name: "Transactions", href: "/dashboard/admin/transactions", icon: CreditCard },
+    {
+      name: "Overview",
+      href: "/dashboard/admin",
+      icon: LayoutDashboard,
+    },
+    {
+      name: "Manage Managers",
+      href: "/dashboard/admin/managers",
+      icon: ShieldCheck,
+    },
+    {
+      name: "Manage Customers",
+      href: "/dashboard/admin/customers",
+      icon: Users,
+    },
+    {
+      name: "Manage Packages",
+      href: "/dashboard/admin/packages",
+      icon: Package,
+    },
+    {
+      name: "Manage Categories",
+      href: "/dashboard/admin/categories",
+      icon: Folder,
+    },
+    {
+      name: "Manage Bookings",
+      href: "/dashboard/admin/bookings",
+      icon: CalendarDays,
+    },
+    {
+      name: "Transactions",
+      href: "/dashboard/admin/transactions",
+      icon: CreditCard,
+    },
   ],
 };
 
