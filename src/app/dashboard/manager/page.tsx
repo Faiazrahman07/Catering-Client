@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -235,12 +236,18 @@ export default function ManagerOverviewPage() {
     [monthlyRevenue]
   );
 
+  // Handle missing or invalid booking creation dates safely.
   const recentBookings = useMemo(() => {
     return [...bookings]
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      )
+      .sort((a, b) => {
+        const dateA = new Date(a.createdAt).getTime();
+        const dateB = new Date(b.createdAt).getTime();
+
+        const timeA = Number.isFinite(dateA) ? dateA : 0;
+        const timeB = Number.isFinite(dateB) ? dateB : 0;
+
+        return timeB - timeA;
+      })
       .slice(0, 6);
   }, [bookings]);
 
@@ -334,9 +341,7 @@ export default function ManagerOverviewPage() {
                             {statusOverview.map((entry) => (
                               <Cell
                                 key={entry.name}
-                                fill={
-                                  STATUS_COLORS[entry.name] || "#71717a"
-                                }
+                                fill={STATUS_COLORS[entry.name] || "#71717a"}
                               />
                             ))}
                           </Pie>
@@ -504,7 +509,9 @@ export default function ManagerOverviewPage() {
                     <thead>
                       <tr className="border-b border-zinc-800 text-sm text-slate-400">
                         <th className="px-4 py-3 font-medium">Package</th>
-                        <th className="px-4 py-3 font-medium">Price / Person</th>
+                        <th className="px-4 py-3 font-medium">
+                          Price / Person
+                        </th>
                         <th className="px-4 py-3 text-right font-medium">
                           Bookings
                         </th>
@@ -519,10 +526,7 @@ export default function ManagerOverviewPage() {
                         >
                           <td className="px-4 py-4 font-medium text-white">
                             {entry.package?.name ||
-                              `Package #${shortId(
-                                String(entry.packageId),
-                                6
-                              )}`}
+                              `Package #${shortId(String(entry.packageId), 6)}`}
                           </td>
 
                           <td className="px-4 py-4 text-slate-300">
