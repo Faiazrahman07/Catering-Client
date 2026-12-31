@@ -1,7 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import CustomerNotificationsPanel from "@/components/dashboard/CustomerNotificationsPanel";
+import { NOTIFICATIONS_UPDATED_EVENT } from "@/components/dashboard/CustomerNotificationWatcher";
+import {
+  parseJsonSafely,
+  sanitizeApiMessage,
+} from "@/lib/api-error";
 import {
   CalendarDays,
   CreditCard,
@@ -9,6 +15,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -27,38 +34,68 @@ export default function CustomerDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const fetchMyBookings = async () => {
-      try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/bookings/my-bookings`,
-          {
-            method: "GET",
-            credentials: "include",
-          }
+  const fetchMyBookings = useCallback(async (silent = false) => {
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/bookings/my-bookings`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        }
+      );
+
+      const result = await parseJsonSafely<{
+        success?: boolean;
+        data?: Booking[];
+        message?: string;
+      }>(response);
+
+      if (!response.ok || !result?.success) {
+        throw new Error(sanitizeApiMessage(result?.message, response.status));
+      }
+
+      setBookings(Array.isArray(result.data) ? result.data : []);
+      setError("");
+    } catch (error) {
+      console.error("Customer bookings error:", error);
+
+      if (!silent) {
+        setError(
+          error instanceof Error && error.message
+            ? error.message
+            : "Unable to load your bookings. Please try again."
         );
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch bookings.");
-        }
-
-        const result = await response.json();
-
-        if (result.success) {
-          setBookings(result.data || []);
-        } else {
-          throw new Error(result.message || "Unable to load bookings.");
-        }
-      } catch (error) {
-        console.error("Customer bookings error:", error);
-        setError("Unable to load your bookings. Please try again.");
-      } finally {
+      }
+    } finally {
+      if (!silent) {
         setLoading(false);
       }
+    }
+  }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      void fetchMyBookings();
+    }, 0);
+
+    const refreshBookings = () => {
+      void fetchMyBookings(true);
     };
 
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshBookings);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshBookings);
+    };
+  }, [fetchMyBookings]);
+
+  const handleRetryFetchBookings = () => {
+    setLoading(true);
+    setError("");
     fetchMyBookings();
-  }, []);
+  };
 
   // Calculate statistics
   const totalBookings = bookings.length;
@@ -105,6 +142,14 @@ export default function CustomerDashboardPage() {
         ) : error ? (
           <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-6 text-center">
             <p className="text-red-400">{error}</p>
+            <button
+              type="button"
+              onClick={handleRetryFetchBookings}
+              className="mt-4 inline-flex items-center gap-2 rounded-lg border border-red-500/30 px-4 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
+            >
+              <RefreshCw size={16} />
+              Try Again
+            </button>
           </div>
         ) : (
           <>
@@ -165,7 +210,7 @@ export default function CustomerDashboardPage() {
                   </h3>
 
                   <p className="mt-2 text-sm text-slate-400">
-                    You haven't made any catering bookings yet.
+                    You haven&apos;t made any catering bookings yet.
                   </p>
 
                   <Link
@@ -229,6 +274,9 @@ export default function CustomerDashboardPage() {
             </div>
           </>
         )}
+
+        {/* Notifications */}
+        <CustomerNotificationsPanel />
 
         {/* Quick Actions */}
         <div>

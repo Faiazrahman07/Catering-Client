@@ -154,7 +154,7 @@ export default function CustomerPaymentsPage() {
                   </h3>
 
                   <p className="mt-2 text-sm text-slate-400">
-                    You haven't made any payment transactions yet.
+                    You haven&apos;t made any payment transactions yet.
                   </p>
                 </div>
               ) : (

@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import {
+  getFriendlyErrorMessage,
+  parseJsonSafely,
+  sanitizeApiMessage,
+} from "@/lib/api-error";
 import {
   Users,
   ArrowLeft,
   CalendarDays,
   CheckCircle2,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 
 interface CateringPackage {
@@ -31,36 +37,56 @@ export default function PackageDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const fetchPackageDetails = async () => {
-      try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/packages/${id}`
+  const fetchPackageDetails = useCallback(async () => {
+    if (!id) return;
+
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/packages/${encodeURIComponent(id)}`,
+        { cache: "no-store" }
+      );
+
+      const result = await parseJsonSafely<{
+        success?: boolean;
+        data?: CateringPackage;
+        message?: string;
+      }>(response);
+
+      if (!response.ok || !result?.success || !result.data) {
+        throw new Error(
+          sanitizeApiMessage(result?.message, response.status) ||
+            "This package does not exist."
         );
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch package details");
-        }
-
-        const result = await response.json();
-
-        if (result.success && result.data) {
-          setPackageData(result.data);
-        } else {
-          throw new Error("Package not found");
-        }
-      } catch (error) {
-        console.error("Package details error:", error);
-        setError("Unable to load package details.");
-      } finally {
-        setLoading(false);
       }
-    };
 
-    if (id) {
-      fetchPackageDetails();
+      setPackageData(result.data);
+    } catch (fetchError) {
+      console.error("Package details error:", fetchError);
+      setError(
+        getFriendlyErrorMessage(
+          fetchError,
+          "Unable to load package details. Please try again."
+        )
+      );
+    } finally {
+      setLoading(false);
     }
   }, [id]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      void fetchPackageDetails();
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [fetchPackageDetails]);
+
+  const handleRetryFetchPackageDetails = () => {
+    setLoading(true);
+    setError("");
+    setPackageData(null);
+    fetchPackageDetails();
+  };
 
   if (loading) {
     return (
@@ -81,12 +107,23 @@ export default function PackageDetailsPage() {
           {error || "This package does not exist."}
         </p>
 
-        <Link
-          href="/packages"
-          className="mt-6 rounded-lg bg-teal-600 px-6 py-3 font-semibold text-white hover:bg-teal-700"
-        >
-          Back to Packages
-        </Link>
+        <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row">
+          <button
+            type="button"
+            onClick={handleRetryFetchPackageDetails}
+            className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-5 py-3 text-sm font-semibold text-slate-300 transition hover:border-teal-500/50 hover:text-teal-400"
+          >
+            <RefreshCw size={17} />
+            Try Again
+          </button>
+
+          <Link
+            href="/packages"
+            className="rounded-lg bg-teal-600 px-6 py-3 font-semibold text-white hover:bg-teal-700"
+          >
+            Back to Packages
+          </Link>
+        </div>
       </div>
     );
   }
@@ -130,7 +167,7 @@ export default function PackageDetailsPage() {
               {packageData.isAvailable ? "Available" : "Unavailable"}
             </span>
 
-            <h1 className="mt-5 text-3xl font-bold text-white sm:text-4xl">
+            <h1 className="mt-5 break-words text-3xl font-bold text-white sm:text-4xl">
               {packageData.name}
             </h1>
 

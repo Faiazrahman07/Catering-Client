@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 import { authClient } from "@/lib/auth-client";
 import {
   Menu,
@@ -22,13 +23,22 @@ export default function Navbar() {
   const handleLogout = async () => {
     try {
       setLoggingOut(true);
-      await authClient.signOut();
+      const result = await authClient.signOut();
 
+      if (result?.error) {
+        toast.error(
+          result.error.message || "Unable to log out. Please try again."
+        );
+        return;
+      }
+
+      toast.success("Logged out successfully.");
       setMobileMenuOpen(false);
       router.push("/login");
       router.refresh();
     } catch (error) {
       console.error("Logout error:", error);
+      toast.error("Unable to log out. Please try again.");
     } finally {
       setLoggingOut(false);
     }
@@ -112,8 +122,9 @@ export default function Navbar() {
         {/* Mobile Menu Button */}
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="text-white lg:hidden"
+          className="flex h-10 w-10 items-center justify-center rounded-lg text-white transition hover:bg-zinc-800 lg:hidden"
           aria-label="Toggle navigation menu"
+          aria-expanded={mobileMenuOpen}
         >
           {mobileMenuOpen ? <X size={26} /> : <Menu size={26} />}
         </button>
@@ -128,7 +139,7 @@ export default function Navbar() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-medium text-slate-300 hover:text-teal-400"
+                className="flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-slate-300 transition hover:bg-zinc-800 hover:text-teal-400"
               >
                 {link.name}
               </Link>
@@ -146,7 +157,7 @@ export default function Navbar() {
                   <Link
                     href="/dashboard"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center gap-2 text-sm text-white"
+                    className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-white transition hover:bg-zinc-800"
                   >
                     <LayoutDashboard size={17} />
                     Dashboard
@@ -155,7 +166,7 @@ export default function Navbar() {
                   <button
                     onClick={handleLogout}
                     disabled={loggingOut}
-                    className="flex items-center gap-2 text-left text-sm text-red-400"
+                    className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-left text-sm text-red-400 transition hover:bg-zinc-800 disabled:opacity-60"
                   >
                     <LogOut size={17} />
                     {loggingOut ? "Logging out..." : "Logout"}
@@ -166,7 +177,7 @@ export default function Navbar() {
                   <Link
                     href="/login"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="text-sm text-white"
+                    className="flex min-h-11 items-center rounded-lg px-2 text-sm text-white transition hover:bg-zinc-800"
                   >
                     Login
                   </Link>

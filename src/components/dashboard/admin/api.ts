@@ -7,6 +7,11 @@ import type {
   ApiResponse,
   CategoryPayload,
 } from "./types";
+import {
+  getFriendlyErrorMessage,
+  parseJsonSafely,
+  sanitizeApiMessage,
+} from "@/lib/api-error";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -16,27 +21,30 @@ async function apiRequest<T>(
 ): Promise<ApiResponse<T>> {
   const isJsonBody = options.body !== undefined && options.body !== null;
 
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    credentials: "include",
-    headers: {
-      ...(isJsonBody ? { "Content-Type": "application/json" } : {}),
-      ...(options.headers || {}),
-    },
-  });
-
-  let result: ApiResponse<T> | null = null;
+  let response: Response;
 
   try {
-    result = (await response.json()) as ApiResponse<T>;
-  } catch {
-    result = null;
+    response = await fetch(`${API_URL}${path}`, {
+      ...options,
+      credentials: "include",
+      headers: {
+        ...(isJsonBody ? { "Content-Type": "application/json" } : {}),
+        ...(options.headers || {}),
+      },
+    });
+  } catch (error) {
+    throw new Error(
+      getFriendlyErrorMessage(
+        error,
+        "Unable to reach the server. Please check your connection and try again."
+      )
+    );
   }
 
+  const result = await parseJsonSafely<ApiResponse<T>>(response);
+
   if (!response.ok || !result?.success) {
-    throw new Error(
-      result?.message || `Request failed with status ${response.status}.`
-    );
+    throw new Error(sanitizeApiMessage(result?.message, response.status));
   }
 
   return result;

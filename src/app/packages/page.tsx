@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Users, Loader2 } from "lucide-react";
+import {
+  getFriendlyErrorMessage,
+  parseJsonSafely,
+  sanitizeApiMessage,
+} from "@/lib/api-error";
+import { ArrowRight, RefreshCw, Users, Loader2 } from "lucide-react";
 
 interface CateringPackage {
   _id: string;
@@ -20,34 +25,53 @@ export default function PackagesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const fetchPackages = async () => {
-      try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/packages`
+  const fetchPackages = useCallback(async () => {
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/packages`,
+        { cache: "no-store" }
+      );
+
+      const result = await parseJsonSafely<{
+        success?: boolean;
+        data?: CateringPackage[];
+        message?: string;
+      }>(response);
+
+      if (!response.ok || !result?.success || !Array.isArray(result.data)) {
+        throw new Error(
+          sanitizeApiMessage(result?.message, response.status) ||
+            "Unable to retrieve packages."
         );
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch packages");
-        }
-
-        const result = await response.json();
-
-        if (result.success && Array.isArray(result.data)) {
-          setPackages(result.data);
-        } else {
-          throw new Error("Unable to retrieve packages");
-        }
-      } catch (error) {
-        console.error("Package fetching error:", error);
-        setError("Unable to load catering packages.");
-      } finally {
-        setLoading(false);
       }
-    };
 
-    fetchPackages();
+      setPackages(result.data);
+    } catch (fetchError) {
+      console.error("Package fetching error:", fetchError);
+      setError(
+        getFriendlyErrorMessage(
+          fetchError,
+          "Unable to load catering packages. Please try again."
+        )
+      );
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      void fetchPackages();
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [fetchPackages]);
+
+  const handleRetryFetchPackages = () => {
+    setLoading(true);
+    setError("");
+    fetchPackages();
+  };
 
   return (
     <main className="min-h-screen bg-[#09090B] px-6 py-16">
@@ -78,7 +102,17 @@ export default function PackagesPage() {
 
         {/* Error State */}
         {!loading && error && (
-          <p className="py-16 text-center text-red-400">{error}</p>
+          <div className="mx-auto max-w-md rounded-xl border border-red-500/20 bg-red-500/10 p-6 text-center">
+            <p className="text-red-400">{error}</p>
+            <button
+              type="button"
+              onClick={handleRetryFetchPackages}
+              className="mt-4 inline-flex items-center gap-2 rounded-lg border border-red-500/30 px-4 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
+            >
+              <RefreshCw size={16} />
+              Try Again
+            </button>
+          </div>
         )}
 
         {/* Empty State */}
@@ -115,7 +149,7 @@ export default function PackagesPage() {
                   )}
 
                   <div className="p-6">
-                    <h2 className="text-xl font-bold text-white">
+                    <h2 className="break-words text-xl font-bold text-white">
                       {pkg.name}
                     </h2>
 

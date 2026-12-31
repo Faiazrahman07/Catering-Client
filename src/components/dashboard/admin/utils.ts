@@ -1,13 +1,10 @@
 import type { AdminBooking, AdminPackage, AdminPayment } from "./types";
+import { getFriendlyErrorMessage } from "@/lib/api-error";
 
 export { formatCurrency, formatDate, shortId } from "@/components/dashboard/manager/utils";
 
 export function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-
-  return fallback;
+  return getFriendlyErrorMessage(error, fallback);
 }
 
 export function formatDateTime(value?: string | Date): string {

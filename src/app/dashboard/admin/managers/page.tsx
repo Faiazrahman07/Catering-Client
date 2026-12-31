@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import {
   getAdminManagers,
@@ -247,16 +248,14 @@ export default function AdminManagersPage() {
       setAuthorizeOpen(false);
       setCandidateQuery("");
       await fetchManagersData(true);
-      setNotice({
-        type: "success",
-        message: `${name} has been authorized as a catering manager.`,
-      });
+      const successMessage = `${name} has been authorized as a catering manager.`;
+      setNotice({ type: "success", message: successMessage });
+      toast.success(successMessage);
     } catch (err) {
       console.error("Authorize manager error:", err);
-      setNotice({
-        type: "error",
-        message: getErrorMessage(err, "Unable to authorize this user."),
-      });
+      const message = getErrorMessage(err, "Unable to authorize this user.");
+      setNotice({ type: "error", message });
+      toast.error(message);
     } finally {
       setAuthorizingId(null);
     }
@@ -283,21 +282,19 @@ export default function AdminManagersPage() {
         ...previous,
         [manager._id]: isActive,
       }));
-      setNotice({
-        type: "success",
-        message: `${name}'s manager account has been ${
-          isActive ? "activated" : "deactivated"
-        }.`,
-      });
+      const successMessage = `${name}'s manager account has been ${
+        isActive ? "activated" : "deactivated"
+      }.`;
+      setNotice({ type: "success", message: successMessage });
+      toast.success(successMessage);
     } catch (err) {
       console.error("Manager status update error:", err);
-      setNotice({
-        type: "error",
-        message: getErrorMessage(
-          err,
-          "Unable to update manager account status."
-        ),
-      });
+      const message = getErrorMessage(
+        err,
+        "Unable to update manager account status."
+      );
+      setNotice({ type: "error", message });
+      toast.error(message);
     } finally {
       setStatusUpdating(null);
     }

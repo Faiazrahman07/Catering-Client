@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import {
   getAllUsers,
@@ -32,14 +33,12 @@ import {
 import {
   AlertTriangle,
   CalendarDays,
-  CheckCircle2,
   Hash,
   Loader2,
   Mail,
   ShieldCheck,
   UserCircle,
   Users,
-  X,
 } from "lucide-react";
 
 type AdminRole = "Customer" | "CateringManager" | "Admin";
@@ -70,8 +69,6 @@ export default function AdminCustomersPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [query, setQuery] = useState("");
-
-  const [toast, setToast] = useState<string | null>(null);
 
   const [selectedCustomer, setSelectedCustomer] = useState<AdminUser | null>(
     null
@@ -156,14 +153,6 @@ export default function AdminCustomersPage() {
       cancelled = true;
     };
   }, []);
-
-  useEffect(() => {
-    if (!toast) return;
-
-    const timer = window.setTimeout(() => setToast(null), 4500);
-
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const filteredUsers = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -251,7 +240,7 @@ export default function AdminCustomersPage() {
         )
       );
       setPendingRoleChange(null);
-      setToast(
+      toast.success(
         `${name}'s role was changed from ${getRoleLabel(
           previousRole
         )} to ${getRoleLabel(nextRole)}.`
@@ -259,10 +248,9 @@ export default function AdminCustomersPage() {
     } catch (err) {
       console.error("User role update error:", err);
       setPendingRoleChange(null);
-      setNotice({
-        type: "error",
-        message: getRoleChangeErrorMessage(err),
-      });
+      const message = getRoleChangeErrorMessage(err);
+      setNotice({ type: "error", message });
+      toast.error(message);
     } finally {
       setUpdatingRole(null);
     }
@@ -662,28 +650,6 @@ export default function AdminCustomersPage() {
           ) : null}
         </AdminModal>
 
-        {/* Success Toast */}
-        {toast ? (
-          <div
-            role="status"
-            aria-live="polite"
-            className="fixed bottom-5 right-5 z-[80] flex max-w-sm items-start gap-3 rounded-xl border border-teal-500/30 bg-zinc-900 px-4 py-3 text-sm text-teal-300 shadow-2xl"
-          >
-            <CheckCircle2
-              size={19}
-              className="mt-0.5 shrink-0 text-teal-400"
-            />
-            <p className="min-w-0 flex-1 break-words">{toast}</p>
-            <button
-              type="button"
-              onClick={() => setToast(null)}
-              aria-label="Dismiss success notification"
-              className="shrink-0 text-teal-400/70 transition hover:text-teal-300"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        ) : null}
       </div>
     </DashboardLayout>
   );

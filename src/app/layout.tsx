@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/shared/Navbar";
 import Footer from "@/components/shared/Footer";
+import { Toaster } from "react-hot-toast";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -26,10 +27,26 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-      <Navbar></Navbar>
+        <Navbar />
         {children}
-        <Footer></Footer>
-        </body>
+        <Footer />
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            style: {
+              background: "#18181b",
+              color: "#f4f4f5",
+              border: "1px solid #3f3f46",
+            },
+            success: {
+              iconTheme: { primary: "#14b8a6", secondary: "#09090b" },
+            },
+            error: {
+              iconTheme: { primary: "#ef4444", secondary: "#09090b" },
+            },
+          }}
+        />
+      </body>
     </html>
   );
 }

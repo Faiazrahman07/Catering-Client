@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import {
   getErrorMessage,
@@ -229,18 +230,16 @@ export default function ManagerBookingDetailsPage() {
         previous ? { ...previous, bookingStatus: nextStatus } : previous
       );
 
-      setNotice({
-        type: "success",
-        message: `Booking status updated to ${nextStatus}.`,
-      });
+      const successMessage = `Booking status updated to ${nextStatus}.`;
+      setNotice({ type: "success", message: successMessage });
+      toast.success(successMessage);
 
       await loadBooking(true);
     } catch (err) {
       console.error("Booking status update error:", err);
-      setNotice({
-        type: "error",
-        message: getErrorMessage(err, "Unable to update booking status."),
-      });
+      const message = getErrorMessage(err, "Unable to update booking status.");
+      setNotice({ type: "error", message });
+      toast.error(message);
     } finally {
       setUpdatingStatus(null);
     }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import {
   createAdminCategory,
@@ -228,7 +229,9 @@ export default function AdminCategoriesPage() {
     const payload = validate();
 
     if (!payload) {
-      setFormError("Please fix the highlighted fields before submitting.");
+      const message = "Please fix the highlighted fields before submitting.";
+      setFormError(message);
+      toast.error(message);
       return;
     }
 
@@ -241,24 +244,24 @@ export default function AdminCategoriesPage() {
         await createAdminCategory(payload);
       }
 
+      const successMessage = editingCategory
+        ? "Category updated successfully!"
+        : "Category created successfully!";
+
       setModalOpen(false);
       await fetchCategories(true);
-      setNotice({
-        type: "success",
-        message: editingCategory
-          ? "Category updated successfully!"
-          : "Category created successfully!",
-      });
+      setNotice({ type: "success", message: successMessage });
+      toast.success(successMessage);
     } catch (err) {
       console.error("Category save error:", err);
-      setFormError(
-        getErrorMessage(
-          err,
-          editingCategory
-            ? "Unable to update the category. Please try again."
-            : "Unable to create the category. Please try again."
-        )
+      const message = getErrorMessage(
+        err,
+        editingCategory
+          ? "Unable to update the category. Please try again."
+          : "Unable to create the category. Please try again."
       );
+      setFormError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
@@ -277,16 +280,14 @@ export default function AdminCategoriesPage() {
     try {
       await deleteAdminCategory(category._id);
       await fetchCategories(true);
-      setNotice({
-        type: "success",
-        message: `Category "${category.name}" deleted successfully!`,
-      });
+      const successMessage = `Category "${category.name}" deleted successfully!`;
+      setNotice({ type: "success", message: successMessage });
+      toast.success(successMessage);
     } catch (err) {
       console.error("Delete category error:", err);
-      setNotice({
-        type: "error",
-        message: getErrorMessage(err, "Unable to delete the category."),
-      });
+      const message = getErrorMessage(err, "Unable to delete the category.");
+      setNotice({ type: "error", message });
+      toast.error(message);
     } finally {
       setDeletingId(null);
     }

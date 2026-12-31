@@ -1,13 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import {
+  getFriendlyErrorMessage,
+  parseJsonSafely,
+  sanitizeApiMessage,
+} from "@/lib/api-error";
 import {
   MessageSquare,
   CalendarDays,
   Package,
   Loader2,
   AlertCircle,
+  RefreshCw,
 } from "lucide-react";
 
 interface Review {
@@ -23,37 +29,53 @@ export default function CustomerReviewsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const fetchReviews = async () => {
-      try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/reviews/my-reviews`,
-          {
-            credentials: "include",
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch reviews.");
+  const fetchReviews = useCallback(async () => {
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/reviews/my-reviews`,
+        {
+          credentials: "include",
+          cache: "no-store",
         }
+      );
 
-        const result = await response.json();
+      const result = await parseJsonSafely<{
+        success?: boolean;
+        data?: Review[];
+        message?: string;
+      }>(response);
 
-        if (result.success) {
-          setReviews(result.data || []);
-        } else {
-          throw new Error(result.message || "Unable to load reviews.");
-        }
-      } catch (error) {
-        console.error("Reviews error:", error);
-        setError("Unable to load your reviews. Please try again.");
-      } finally {
-        setLoading(false);
+      if (!response.ok || !result?.success) {
+        throw new Error(sanitizeApiMessage(result?.message, response.status));
       }
-    };
 
-    fetchReviews();
+      setReviews(Array.isArray(result.data) ? result.data : []);
+    } catch (fetchError) {
+      console.error("Reviews error:", fetchError);
+      setError(
+        getFriendlyErrorMessage(
+          fetchError,
+          "Unable to load your reviews. Please try again."
+        )
+      );
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      void fetchReviews();
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [fetchReviews]);
+
+  const handleRetryFetchReviews = () => {
+    setLoading(true);
+    setError("");
+    fetchReviews();
+  };
 
   return (
     <DashboardLayout role="Customer">
@@ -99,11 +121,19 @@ export default function CustomerReviewsPage() {
         )}
 
         {!loading && error && (
-          <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-6">
-            <div className="flex items-center gap-3 text-red-400">
+          <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-6 text-center">
+            <div className="flex items-center justify-center gap-3 text-red-400">
               <AlertCircle size={22} />
               <p className="text-sm">{error}</p>
             </div>
+            <button
+              type="button"
+              onClick={handleRetryFetchReviews}
+              className="mt-4 inline-flex items-center gap-2 rounded-lg border border-red-500/30 px-4 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
+            >
+              <RefreshCw size={16} />
+              Try Again
+            </button>
           </div>
         )}
 

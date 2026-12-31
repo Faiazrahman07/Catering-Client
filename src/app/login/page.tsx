@@ -3,8 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 import { authClient } from "@/lib/auth-client";
 import { Mail, Lock, Loader2 } from "lucide-react";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,28 +17,60 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const validate = (): string => {
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail) {
+      return "Email address is required.";
+    }
+
+    if (!EMAIL_PATTERN.test(trimmedEmail)) {
+      return "Please enter a valid email address.";
+    }
+
+    if (!password) {
+      return "Password is required.";
+    }
+
+    return "";
+  };
+
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
+
+    const validationError = validate();
+
+    if (validationError) {
+      setError(validationError);
+      toast.error(validationError);
+      return;
+    }
 
     try {
       setLoading(true);
 
       const result = await authClient.signIn.email({
-        email,
+        email: email.trim(),
         password,
       });
 
       if (result.error) {
-        setError(result.error.message || "Invalid email or password.");
+        const message =
+          result.error.message || "Invalid email or password.";
+        setError(message);
+        toast.error(message);
         return;
       }
 
+      toast.success("Logged in successfully.");
       router.push("/dashboard");
       router.refresh();
     } catch (error) {
       console.error("Login error:", error);
-      setError("Something went wrong. Please try again.");
+      const message = "Something went wrong while logging in. Please try again.";
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -53,7 +88,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <form onSubmit={handleLogin} className="space-y-5">
+        <form onSubmit={handleLogin} noValidate className="space-y-5">
           <div>
             <label className="mb-2 block text-sm font-medium text-slate-300">
               Email Address
@@ -66,8 +101,10 @@ export default function LoginPage() {
                 placeholder="Enter your email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                aria-label="Email Address"
                 required
-                className="w-full bg-transparent py-3 text-white outline-none placeholder:text-slate-500"
+                className="w-full min-w-0 bg-transparent py-3 text-white outline-none placeholder:text-slate-500"
               />
             </div>
           </div>
@@ -84,8 +121,10 @@ export default function LoginPage() {
                 placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                aria-label="Password"
                 required
-                className="w-full bg-transparent py-3 text-white outline-none placeholder:text-slate-500"
+                className="w-full min-w-0 bg-transparent py-3 text-white outline-none placeholder:text-slate-500"
               />
             </div>
           </div>
@@ -113,7 +152,7 @@ export default function LoginPage() {
         </form>
 
         <p className="mt-6 text-center text-sm text-slate-400">
-          Don't have an account?{" "}
+          Don&apos;t have an account?{" "}
           <Link
             href="/register"
             className="font-semibold text-teal-400 hover:text-teal-300"

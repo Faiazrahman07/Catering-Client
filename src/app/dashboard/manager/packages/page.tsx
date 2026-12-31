@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import {
   deleteManagerPackage,
@@ -86,7 +87,14 @@ export default function ManagerPackagesPage() {
         setPackages(data);
 
         const flash = consumeFlashNotice();
-        if (flash) setNotice(flash);
+        if (flash) {
+          setNotice(flash);
+          if (flash.type === "success") {
+            toast.success(flash.message);
+          } else {
+            toast.error(flash.message);
+          }
+        }
       } catch (err) {
         console.error("Manager packages error:", err);
 
@@ -120,23 +128,22 @@ export default function ManagerPackagesPage() {
         isAvailable: !pkg.isAvailable,
       });
 
-      setNotice({
-        type: "success",
-        message: pkg.isAvailable
-          ? `"${pkg.name}" is now unavailable for booking.`
-          : `"${pkg.name}" is now available for booking.`,
-      });
+      const successMessage = pkg.isAvailable
+        ? `"${pkg.name}" is now unavailable for booking.`
+        : `"${pkg.name}" is now available for booking.`;
+
+      setNotice({ type: "success", message: successMessage });
+      toast.success(successMessage);
 
       await fetchPackages(true);
     } catch (err) {
       console.error("Toggle availability error:", err);
-      setNotice({
-        type: "error",
-        message: getErrorMessage(
-          err,
-          "Unable to change package availability."
-        ),
-      });
+      const message = getErrorMessage(
+        err,
+        "Unable to change package availability."
+      );
+      setNotice({ type: "error", message });
+      toast.error(message);
     } finally {
       setAction(null);
     }
@@ -158,13 +165,13 @@ export default function ManagerPackagesPage() {
         type: "success",
         message: "Package deleted successfully!",
       });
+      toast.success("Package deleted successfully!");
       await fetchPackages(true);
     } catch (err) {
       console.error("Delete package error:", err);
-      setNotice({
-        type: "error",
-        message: getErrorMessage(err, "Unable to delete package."),
-      });
+      const message = getErrorMessage(err, "Unable to delete package.");
+      setNotice({ type: "error", message });
+      toast.error(message);
     } finally {
       setAction(null);
     }

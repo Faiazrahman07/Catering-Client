@@ -157,7 +157,7 @@ export default function DashboardSidebar({
 
           <button
             onClick={onClose}
-            className="text-slate-400 lg:hidden"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 transition hover:bg-zinc-800 hover:text-white lg:hidden"
             aria-label="Close sidebar"
           >
             <X size={22} />

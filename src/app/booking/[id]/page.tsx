@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import {
+  getFriendlyErrorMessage,
+  parseJsonSafely,
+  sanitizeApiMessage,
+} from "@/lib/api-error";
 import {
   CalendarDays,
   MapPin,
@@ -13,7 +19,25 @@ import {
   ArrowLeft,
   Loader2,
   CheckCircle2,
+  RefreshCw,
 } from "lucide-react";
+
+type BookingField =
+  | "eventDate"
+  | "eventLocation"
+  | "guestCount"
+  | "specialRequirements";
+
+type BookingFieldErrors = Partial<Record<BookingField, string>>;
+
+function getTodayDateString(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
 
 interface CateringPackage {
   _id: string;
@@ -42,58 +66,142 @@ export default function BookingPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<BookingFieldErrors>({});
+
+  const today = getTodayDateString();
+
+  const fetchPackage = useCallback(async () => {
+    if (!id) return;
+
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/packages/${encodeURIComponent(id)}`,
+        { cache: "no-store" }
+      );
+
+      const result = await parseJsonSafely<{
+        success?: boolean;
+        data?: CateringPackage;
+        message?: string;
+      }>(response);
+
+      if (!response.ok || !result?.success || !result.data) {
+        throw new Error(
+          sanitizeApiMessage(
+            result?.message,
+            response.status
+          ) || "Package not found."
+        );
+      }
+
+      setPackageData(result.data);
+    } catch (fetchError) {
+      console.error(fetchError);
+      setPackageData(null);
+      setError(
+        getFriendlyErrorMessage(
+          fetchError,
+          "Unable to load package information. Please try again."
+        )
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
 
   useEffect(() => {
-    const fetchPackage = async () => {
-      try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/packages/${id}`
-        );
+    const timeoutId = window.setTimeout(() => {
+      void fetchPackage();
+    }, 0);
 
-        if (!response.ok) {
-          throw new Error("Failed to load package.");
-        }
+    return () => window.clearTimeout(timeoutId);
+  }, [fetchPackage]);
 
-        const result = await response.json();
-
-        if (result.success && result.data) {
-          setPackageData(result.data);
-        } else {
-          throw new Error("Package not found.");
-        }
-      } catch (error) {
-        console.error(error);
-        setError("Unable to load package information.");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (id) fetchPackage();
-  }, [id]);
+  const handleRetryFetchPackage = () => {
+    setLoading(true);
+    setError("");
+    setPackageData(null);
+    fetchPackage();
+  };
 
   const estimatedTotal =
     packageData && guestCount
       ? Number(guestCount) * packageData.pricePerPerson
       : 0;
 
-  const handleBooking = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const clearFieldError = (field: BookingField) => {
+    setFieldErrors((previous) => {
+      if (!previous[field]) return previous;
+      const next = { ...previous };
+      delete next[field];
+      return next;
+    });
+  };
 
-    if (!packageData) return;
+  const validateBooking = (): {
+    errors: BookingFieldErrors;
+    guests: number;
+  } => {
+    const errors: BookingFieldErrors = {};
 
-    setError("");
+    if (!packageData) {
+      errors.eventDate = "Package information is missing.";
+      return { errors, guests: 0 };
+    }
+
+    if (!eventDate) {
+      errors.eventDate = "Event date is required.";
+    } else if (eventDate < today) {
+      errors.eventDate = "Event date cannot be in the past.";
+    }
+
+    const location = eventLocation.trim();
+
+    if (!location) {
+      errors.eventLocation = "Event location is required.";
+    } else if (location.length < 3) {
+      errors.eventLocation =
+        "Please enter a more specific event location.";
+    } else if (location.length > 300) {
+      errors.eventLocation =
+        "Event location must be 300 characters or fewer.";
+    }
 
     const guests = Number(guestCount);
 
-    if (
-      !Number.isInteger(guests) ||
-      guests < packageData.minGuests ||
-      guests > packageData.maxGuests
-    ) {
-      setError(
-        `Guest count must be between ${packageData.minGuests} and ${packageData.maxGuests}.`
-      );
+    if (!guestCount.trim()) {
+      errors.guestCount = "Guest count is required.";
+    } else if (!Number.isInteger(guests) || guests <= 0) {
+      errors.guestCount = "Guest count must be a whole number.";
+    } else if (guests < packageData.minGuests) {
+      errors.guestCount = `Guest count must be at least ${packageData.minGuests} for this package.`;
+    } else if (guests > packageData.maxGuests) {
+      errors.guestCount = `Guest count cannot exceed ${packageData.maxGuests} for this package.`;
+    }
+
+    if (specialRequirements.trim().length > 1000) {
+      errors.specialRequirements =
+        "Special requirements must be 1000 characters or fewer.";
+    }
+
+    return { errors, guests };
+  };
+
+  const handleBooking = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    if (!packageData || submitting) return;
+
+    setError("");
+
+    const { errors, guests } = validateBooking();
+    setFieldErrors(errors);
+
+    const firstError = Object.values(errors)[0];
+
+    if (firstError) {
+      setError(firstError);
+      toast.error(firstError);
       return;
     }
 
@@ -111,29 +219,35 @@ export default function BookingPage() {
           body: JSON.stringify({
             packageId: packageData._id,
             eventDate,
-            eventLocation,
+            eventLocation: eventLocation.trim(),
             guestCount: guests,
-            specialRequirements,
+            specialRequirements: specialRequirements.trim(),
           }),
         }
       );
 
-      const result = await response.json();
+      const result = await parseJsonSafely<{
+        success?: boolean;
+        message?: string;
+      }>(response);
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Booking failed.");
+      if (!response.ok || !result?.success) {
+        throw new Error(sanitizeApiMessage(result?.message, response.status));
       }
 
+      toast.success("Booking request submitted successfully!");
       router.push("/dashboard/customer/bookings");
       router.refresh();
-    } catch (error) {
-      console.error("Booking error:", error);
+    } catch (bookingError) {
+      console.error("Booking error:", bookingError);
 
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Unable to create booking."
+      const message = getFriendlyErrorMessage(
+        bookingError,
+        "Unable to create booking. Please try again."
       );
+
+      setError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
@@ -157,12 +271,23 @@ export default function BookingPage() {
             {error || "Package not found."}
           </p>
 
-          <Link
-            href="/packages"
-            className="mt-4 inline-block text-teal-400 hover:underline"
-          >
-            Browse Packages
-          </Link>
+          <div className="mt-4 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <button
+              type="button"
+              onClick={handleRetryFetchPackage}
+              className="inline-flex items-center gap-2 rounded-lg border border-red-500/30 px-4 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
+            >
+              <RefreshCw size={16} />
+              Try Again
+            </button>
+
+            <Link
+              href="/packages"
+              className="text-teal-400 hover:underline"
+            >
+              Browse Packages
+            </Link>
+          </div>
         </div>
       </DashboardLayout>
     );
@@ -243,6 +368,7 @@ export default function BookingPage() {
         {/* Booking Form */}
         <form
           onSubmit={handleBooking}
+          noValidate
           className="space-y-6 rounded-xl border border-zinc-800 bg-zinc-900 p-6"
         >
           <h2 className="text-lg font-semibold text-white">
@@ -257,13 +383,25 @@ export default function BookingPage() {
             </label>
 
             <input
+              id="event-date"
               type="date"
               required
-              min={new Date().toLocaleDateString("en-CA")}
+              min={today}
               value={eventDate}
-              onChange={(e) => setEventDate(e.target.value)}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 text-white outline-none focus:border-teal-500"
+              onChange={(e) => {
+                setEventDate(e.target.value);
+                clearFieldError("eventDate");
+              }}
+              aria-label="Event Date"
+              aria-invalid={Boolean(fieldErrors.eventDate)}
+              disabled={submitting}
+              className="w-full min-w-0 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 text-white outline-none focus:border-teal-500 disabled:cursor-not-allowed disabled:opacity-60"
             />
+            {fieldErrors.eventDate && (
+              <p className="mt-2 text-xs text-red-400">
+                {fieldErrors.eventDate}
+              </p>
+            )}
           </div>
 
           {/* Event Location */}
@@ -274,13 +412,26 @@ export default function BookingPage() {
             </label>
 
             <input
+              id="event-location"
               type="text"
               required
+              maxLength={300}
               placeholder="Enter your event location"
               value={eventLocation}
-              onChange={(e) => setEventLocation(e.target.value)}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 text-white outline-none focus:border-teal-500"
+              onChange={(e) => {
+                setEventLocation(e.target.value);
+                clearFieldError("eventLocation");
+              }}
+              aria-label="Event Location"
+              aria-invalid={Boolean(fieldErrors.eventLocation)}
+              disabled={submitting}
+              className="w-full min-w-0 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 text-white outline-none focus:border-teal-500 disabled:cursor-not-allowed disabled:opacity-60"
             />
+            {fieldErrors.eventLocation && (
+              <p className="mt-2 text-xs text-red-400">
+                {fieldErrors.eventLocation}
+              </p>
+            )}
           </div>
 
           {/* Guest Count */}
@@ -291,20 +442,35 @@ export default function BookingPage() {
             </label>
 
             <input
+              id="guest-count"
               type="number"
               required
               min={packageData.minGuests}
               max={packageData.maxGuests}
+              step={1}
+              inputMode="numeric"
               placeholder={`Between ${packageData.minGuests} and ${packageData.maxGuests}`}
               value={guestCount}
-              onChange={(e) => setGuestCount(e.target.value)}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 text-white outline-none focus:border-teal-500"
+              onChange={(e) => {
+                setGuestCount(e.target.value);
+                clearFieldError("guestCount");
+              }}
+              aria-label="Number of Guests"
+              aria-invalid={Boolean(fieldErrors.guestCount)}
+              disabled={submitting}
+              className="w-full min-w-0 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 text-white outline-none focus:border-teal-500 disabled:cursor-not-allowed disabled:opacity-60"
             />
 
-            <p className="mt-2 text-xs text-slate-500">
-              Guest count must be between {packageData.minGuests} and{" "}
-              {packageData.maxGuests}.
-            </p>
+            {fieldErrors.guestCount ? (
+              <p className="mt-2 text-xs text-red-400">
+                {fieldErrors.guestCount}
+              </p>
+            ) : (
+              <p className="mt-2 text-xs text-slate-500">
+                Guest count must be between {packageData.minGuests} and{" "}
+                {packageData.maxGuests}.
+              </p>
+            )}
           </div>
 
           {/* Special Requirements */}
@@ -315,12 +481,27 @@ export default function BookingPage() {
             </label>
 
             <textarea
+              id="special-requirements"
               rows={4}
+              maxLength={1000}
               placeholder="Any special instructions or requirements..."
               value={specialRequirements}
-              onChange={(e) => setSpecialRequirements(e.target.value)}
-              className="w-full resize-none rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 text-white outline-none focus:border-teal-500"
+              onChange={(e) => {
+                setSpecialRequirements(e.target.value);
+                clearFieldError("specialRequirements");
+              }}
+              aria-label="Special Requirements"
+              disabled={submitting}
+              className="w-full resize-none rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 text-white outline-none focus:border-teal-500 disabled:cursor-not-allowed disabled:opacity-60"
             />
+            <p className="mt-2 text-right text-xs text-slate-500">
+              {specialRequirements.trim().length}/1000 characters
+            </p>
+            {fieldErrors.specialRequirements && (
+              <p className="mt-2 text-xs text-red-400">
+                {fieldErrors.specialRequirements}
+              </p>
+            )}
           </div>
 
           {/* Estimated Amount */}

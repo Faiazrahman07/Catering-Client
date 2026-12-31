@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import {
+  getFriendlyErrorMessage,
+  parseJsonSafely,
+  sanitizeApiMessage,
+} from "@/lib/api-error";
 import {
   ArrowLeft,
   CalendarDays,
@@ -14,6 +20,7 @@ import {
   CheckCircle2,
   Clock,
   MessageSquare,
+  RefreshCw,
   Send,
 } from "lucide-react";
 
@@ -53,39 +60,58 @@ export default function BookingDetailsPage() {
   const [reviewMessage, setReviewMessage] = useState("");
   const [reviewError, setReviewError] = useState("");
 
-  useEffect(() => {
-    const fetchBookingDetails = async () => {
-      try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/bookings/${id}`,
-          {
-            credentials: "include",
-          }
+  const fetchBookingDetails = useCallback(async () => {
+    if (!id) return;
+
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/bookings/${encodeURIComponent(id)}`,
+        {
+          credentials: "include",
+          cache: "no-store",
+        }
+      );
+
+      const result = await parseJsonSafely<{
+        success?: boolean;
+        data?: Booking;
+        message?: string;
+      }>(response);
+
+      if (!response.ok || !result?.success || !result.data) {
+        throw new Error(
+          sanitizeApiMessage(result?.message, response.status) ||
+            "Booking not found."
         );
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch booking details.");
-        }
-
-        const result = await response.json();
-
-        if (result.success && result.data) {
-          setBooking(result.data);
-        } else {
-          throw new Error(result.message || "Booking not found.");
-        }
-      } catch (error) {
-        console.error("Booking details error:", error);
-        setError("Unable to load booking details.");
-      } finally {
-        setLoading(false);
       }
-    };
 
-    if (id) {
-      fetchBookingDetails();
+      setBooking(result.data);
+    } catch (fetchError) {
+      console.error("Booking details error:", fetchError);
+      setError(
+        getFriendlyErrorMessage(
+          fetchError,
+          "Unable to load booking details. Please try again."
+        )
+      );
+    } finally {
+      setLoading(false);
     }
   }, [id]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      void fetchBookingDetails();
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [fetchBookingDetails]);
+
+  const handleRetryFetchBooking = () => {
+    setLoading(true);
+    setError("");
+    fetchBookingDetails();
+  };
 
   // Check whether customer already reviewed this booking
   useEffect(() => {
@@ -126,7 +152,7 @@ export default function BookingDetailsPage() {
   }, [booking]);
 
   const handlePayment = async () => {
-    if (!booking) return;
+    if (!booking || paymentLoading) return;
 
     try {
       setPaymentLoading(true);
@@ -146,28 +172,33 @@ export default function BookingDetailsPage() {
         }
       );
 
-      const result = await response.json();
+      const result = await parseJsonSafely<{
+        success?: boolean;
+        message?: string;
+        data?: { paymentUrl?: string };
+      }>(response);
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Unable to initiate payment.");
+      if (!response.ok || !result?.success) {
+        throw new Error(sanitizeApiMessage(result?.message, response.status));
       }
 
       const paymentUrl = result.data?.paymentUrl;
 
       if (!paymentUrl) {
-        throw new Error("Payment URL was not received.");
+        throw new Error("Payment link could not be created. Please try again.");
       }
 
       window.location.href = paymentUrl;
-    } catch (error) {
-      console.error("Payment initiation error:", error);
+    } catch (paymentFailure) {
+      console.error("Payment initiation error:", paymentFailure);
 
-      setPaymentError(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong. Please try again."
+      const message = getFriendlyErrorMessage(
+        paymentFailure,
+        "Unable to start payment. Please try again."
       );
 
+      setPaymentError(message);
+      toast.error(message);
       setPaymentLoading(false);
     }
   };
@@ -176,10 +207,28 @@ export default function BookingDetailsPage() {
   const handleReviewSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (!booking) return;
+    if (!booking || reviewSubmitting) return;
 
-    if (!reviewComment.trim()) {
-      setReviewError("Please write your feedback.");
+    const trimmedComment = reviewComment.trim();
+
+    if (!trimmedComment) {
+      const message = "Please write your feedback before submitting.";
+      setReviewError(message);
+      toast.error(message);
+      return;
+    }
+
+    if (trimmedComment.length < 3) {
+      const message = "Your review must be at least 3 characters long.";
+      setReviewError(message);
+      toast.error(message);
+      return;
+    }
+
+    if (trimmedComment.length > 1000) {
+      const message = "Your review must be 1000 characters or fewer.";
+      setReviewError(message);
+      toast.error(message);
       return;
     }
 
@@ -198,28 +247,34 @@ export default function BookingDetailsPage() {
           credentials: "include",
           body: JSON.stringify({
             bookingId: booking._id,
-            comment: reviewComment.trim(),
+            comment: trimmedComment,
           }),
         }
       );
 
-      const result = await response.json();
+      const result = await parseJsonSafely<{
+        success?: boolean;
+        message?: string;
+      }>(response);
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Unable to submit review.");
+      if (!response.ok || !result?.success) {
+        throw new Error(sanitizeApiMessage(result?.message, response.status));
       }
 
       setHasReviewed(true);
       setReviewComment("");
       setReviewMessage("Your review has been submitted successfully!");
-    } catch (error) {
-      console.error("Review submission error:", error);
+      toast.success("Review submitted successfully.");
+    } catch (reviewFailure) {
+      console.error("Review submission error:", reviewFailure);
 
-      setReviewError(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong. Please try again."
+      const message = getFriendlyErrorMessage(
+        reviewFailure,
+        "Unable to submit your review. Please try again."
       );
+
+      setReviewError(message);
+      toast.error(message);
     } finally {
       setReviewSubmitting(false);
     }
@@ -254,6 +309,14 @@ export default function BookingDetailsPage() {
         {!loading && error && (
           <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-6 text-center">
             <p className="text-red-400">{error}</p>
+            <button
+              type="button"
+              onClick={handleRetryFetchBooking}
+              className="mt-4 inline-flex items-center gap-2 rounded-lg border border-red-500/30 px-4 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
+            >
+              <RefreshCw size={16} />
+              Try Again
+            </button>
           </div>
         )}
 

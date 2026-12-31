@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 import {
   createManagerPackage,
   getCategories,
@@ -288,39 +289,41 @@ export default function ManagerPackageForm({
     const { payload } = validate();
 
     if (!payload) {
-      setSubmitError("Please fix the highlighted fields before submitting.");
+      const message = "Please fix the highlighted fields before submitting.";
+      setSubmitError(message);
+      toast.error(message);
       return;
     }
 
     try {
       setSubmitting(true);
 
+      const successMessage =
+        mode === "edit"
+          ? "Package updated successfully!"
+          : "Package created successfully!";
+
       if (mode === "edit" && packageId) {
         await updateManagerPackage(packageId, payload);
-        setFlashNotice({
-          type: "success",
-          message: "Package updated successfully!",
-        });
       } else {
         await createManagerPackage(payload);
-        setFlashNotice({
-          type: "success",
-          message: "Package created successfully!",
-        });
       }
+
+      setFlashNotice({ type: "success", message: successMessage });
+      toast.success(successMessage);
 
       router.push("/dashboard/manager/packages");
       router.refresh();
     } catch (err) {
       console.error("Package save error:", err);
-      setSubmitError(
-        getErrorMessage(
-          err,
-          mode === "edit"
-            ? "Unable to update package. Please try again."
-            : "Unable to create package. Please try again."
-        )
+      const message = getErrorMessage(
+        err,
+        mode === "edit"
+          ? "Unable to update package. Please try again."
+          : "Unable to create package. Please try again."
       );
+      setSubmitError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }

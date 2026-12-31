@@ -3,8 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 import { authClient } from "@/lib/auth-client";
 import { Loader2, User, Mail, Lock } from "lucide-react";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -16,12 +19,46 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const validate = (): string => {
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+
+    if (!trimmedName) {
+      return "Full name is required.";
+    }
+
+    if (trimmedName.length < 2) {
+      return "Full name must be at least 2 characters.";
+    }
+
+    if (!trimmedEmail) {
+      return "Email address is required.";
+    }
+
+    if (!EMAIL_PATTERN.test(trimmedEmail)) {
+      return "Please enter a valid email address.";
+    }
+
+    if (!password) {
+      return "Password is required.";
+    }
+
+    if (password.length < 8) {
+      return "Password must be at least 8 characters long.";
+    }
+
+    return "";
+  };
+
   const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters long.");
+    const validationError = validate();
+
+    if (validationError) {
+      setError(validationError);
+      toast.error(validationError);
       return;
     }
 
@@ -29,22 +66,29 @@ export default function RegisterPage() {
       setLoading(true);
 
       const result = await authClient.signUp.email({
-        name,
-        email,
+        name: name.trim(),
+        email: email.trim(),
         password,
         callbackURL: "/dashboard",
       });
 
       if (result.error) {
-        setError(result.error.message || "Registration failed.");
+        const message =
+          result.error.message || "Registration failed. Please try again.";
+        setError(message);
+        toast.error(message);
         return;
       }
 
+      toast.success("Account created successfully.");
       router.push("/dashboard");
       router.refresh();
     } catch (error) {
       console.error("Registration error:", error);
-      setError("Something went wrong. Please try again.");
+      const message =
+        "Something went wrong while creating your account. Please try again.";
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -63,7 +107,7 @@ export default function RegisterPage() {
           </p>
         </div>
 
-        <form onSubmit={handleRegister} className="space-y-5">
+        <form onSubmit={handleRegister} noValidate className="space-y-5">
           {/* Name */}
           <div>
             <label className="mb-2 block text-sm font-medium text-slate-300">
@@ -78,8 +122,10 @@ export default function RegisterPage() {
                 placeholder="Enter your name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
+                aria-label="Full Name"
                 required
-                className="w-full bg-transparent py-3 text-white outline-none placeholder:text-slate-500"
+                className="w-full min-w-0 bg-transparent py-3 text-white outline-none placeholder:text-slate-500"
               />
             </div>
           </div>
@@ -98,8 +144,10 @@ export default function RegisterPage() {
                 placeholder="Enter your email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                aria-label="Email Address"
                 required
-                className="w-full bg-transparent py-3 text-white outline-none placeholder:text-slate-500"
+                className="w-full min-w-0 bg-transparent py-3 text-white outline-none placeholder:text-slate-500"
               />
             </div>
           </div>
@@ -118,9 +166,11 @@ export default function RegisterPage() {
                 placeholder="Create a password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                autoComplete="new-password"
+                aria-label="Password"
                 required
                 minLength={8}
-                className="w-full bg-transparent py-3 text-white outline-none placeholder:text-slate-500"
+                className="w-full min-w-0 bg-transparent py-3 text-white outline-none placeholder:text-slate-500"
               />
             </div>
 

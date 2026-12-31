@@ -1,8 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import { NOTIFICATIONS_UPDATED_EVENT } from "@/components/dashboard/CustomerNotificationWatcher";
+import {
+  getFriendlyErrorMessage,
+  parseJsonSafely,
+  sanitizeApiMessage,
+} from "@/lib/api-error";
 import {
   CalendarDays,
   Users,
@@ -10,6 +17,7 @@ import {
   Loader2,
   ArrowRight,
   Package,
+  RefreshCw,
   XCircle,
 } from "lucide-react";
 
@@ -31,42 +39,72 @@ export default function CustomerBookingsPage() {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
 
-  const fetchBookings = async () => {
+  const fetchBookings = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
-      setError("");
-
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/api/bookings/my-bookings`,
         {
           credentials: "include",
+          cache: "no-store",
         }
       );
 
-      if (!response.ok) {
-        throw new Error("Failed to fetch bookings.");
+      const result = await parseJsonSafely<{
+        success?: boolean;
+        data?: Booking[];
+        message?: string;
+      }>(response);
+
+      if (!response.ok || !result?.success) {
+        throw new Error(sanitizeApiMessage(result?.message, response.status));
       }
 
-      const result = await response.json();
-
-      if (result.success) {
-        setBookings(result.data || []);
-      } else {
-        throw new Error(result.message || "Unable to load bookings.");
-      }
+      setBookings(Array.isArray(result.data) ? result.data : []);
+      setError("");
     } catch (error) {
       console.error("Bookings error:", error);
-      setError("Unable to load your bookings. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  useEffect(() => {
-    fetchBookings();
+      if (!silent) {
+        setError(
+          getFriendlyErrorMessage(
+            error,
+            "Unable to load your bookings. Please try again."
+          )
+        );
+      }
+    } finally {
+      if (!silent) {
+        setLoading(false);
+      }
+    }
   }, []);
 
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      void fetchBookings();
+    }, 0);
+
+    const refreshBookings = () => {
+      void fetchBookings(true);
+    };
+
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshBookings);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshBookings);
+    };
+  }, [fetchBookings]);
+
+  const handleRetryFetchBookings = () => {
+    setLoading(true);
+    setError("");
+    fetchBookings();
+  };
+
   const handleCancelBooking = async (bookingId: string) => {
+    if (cancellingId) return;
+
     const confirmed = window.confirm(
       "Are you sure you want to cancel this booking?"
     );
@@ -78,30 +116,36 @@ export default function CustomerBookingsPage() {
       setMessage("");
 
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/bookings/${bookingId}/cancel`,
+        `${process.env.NEXT_PUBLIC_API_URL}/api/bookings/${encodeURIComponent(bookingId)}/cancel`,
         {
           method: "PATCH",
           credentials: "include",
         }
       );
 
-      const result = await response.json();
+      const result = await parseJsonSafely<{
+        success?: boolean;
+        message?: string;
+      }>(response);
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Failed to cancel booking.");
+      if (!response.ok || !result?.success) {
+        throw new Error(sanitizeApiMessage(result?.message, response.status));
       }
 
-      setMessage("Booking cancelled successfully!");
+      setMessage("Booking cancelled successfully.");
+      toast.success("Booking cancelled successfully.");
 
-      await fetchBookings();
+      await fetchBookings(true);
     } catch (error) {
       console.error("Cancel booking error:", error);
 
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Unable to cancel booking."
+      const message = getFriendlyErrorMessage(
+        error,
+        "Unable to cancel booking. Please try again."
       );
+
+      setMessage(message);
+      toast.error(message);
     } finally {
       setCancellingId(null);
     }
@@ -142,6 +186,14 @@ export default function CustomerBookingsPage() {
         {!loading && error && (
           <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-6 text-center">
             <p className="text-red-400">{error}</p>
+            <button
+              type="button"
+              onClick={handleRetryFetchBookings}
+              className="mt-4 inline-flex items-center gap-2 rounded-lg border border-red-500/30 px-4 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
+            >
+              <RefreshCw size={16} />
+              Try Again
+            </button>
           </div>
         )}
 
@@ -155,7 +207,7 @@ export default function CustomerBookingsPage() {
             </h2>
 
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">
-              You haven't booked any catering packages yet.
+              You haven&apos;t booked any catering packages yet.
               Explore our packages and plan your next event.
             </p>
 
