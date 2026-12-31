@@ -9,6 +9,23 @@ import { Mail, Lock, Loader2 } from "lucide-react";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+type UserWithRole = {
+  role?: string;
+};
+
+const getDashboardPath = (role?: string): string => {
+  switch (role) {
+    case "Admin":
+      return "/dashboard/admin";
+    case "CateringManager":
+      return "/dashboard/manager";
+    case "Customer":
+      return "/dashboard/customer";
+    default:
+      return "/dashboard/customer";
+  }
+};
+
 export default function LoginPage() {
   const router = useRouter();
 
@@ -63,8 +80,11 @@ export default function LoginPage() {
         return;
       }
 
+      const user = result.data?.user as UserWithRole | undefined;
+      const redirectPath = getDashboardPath(user?.role);
+
       toast.success("Logged in successfully.");
-      router.push("/dashboard");
+      router.replace(redirectPath);
       router.refresh();
     } catch (error) {
       console.error("Login error:", error);
