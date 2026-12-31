@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -234,12 +235,18 @@ export default function AdminOverviewPage() {
     [monthlyRevenue]
   );
 
+  // Sort recent bookings safely, even when createdAt is invalid or missing.
   const recentBookings = useMemo(() => {
     return [...bookings]
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      )
+      .sort((a, b) => {
+        const dateA = new Date(a.createdAt).getTime();
+        const dateB = new Date(b.createdAt).getTime();
+
+        const timeA = Number.isFinite(dateA) ? dateA : 0;
+        const timeB = Number.isFinite(dateB) ? dateB : 0;
+
+        return timeB - timeA;
+      })
       .slice(0, 6);
   }, [bookings]);
 
@@ -332,9 +339,7 @@ export default function AdminOverviewPage() {
                             {statusOverview.map((entry) => (
                               <Cell
                                 key={entry.name}
-                                fill={
-                                  STATUS_COLORS[entry.name] || "#71717a"
-                                }
+                                fill={STATUS_COLORS[entry.name] || "#71717a"}
                               />
                             ))}
                           </Pie>
@@ -519,10 +524,7 @@ export default function AdminOverviewPage() {
                           >
                             <td className="px-4 py-4 font-medium text-white">
                               {entry.package?.name ||
-                                `Package #${shortId(
-                                  String(entry.packageId),
-                                  6
-                                )}`}
+                                `Package #${shortId(String(entry.packageId), 6)}`}
                             </td>
 
                             <td className="px-4 py-4 text-slate-300">
