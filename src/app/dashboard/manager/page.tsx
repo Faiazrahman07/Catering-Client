@@ -5,14 +5,21 @@ import Link from "next/link";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import {
   getErrorMessage,
+  getManagerAnalyticsOverview,
+  getManagerAwaitingPayments,
+  getManagerBookingStatusDistribution,
   getManagerBookings,
+  getManagerMonthlyRevenue,
   getManagerPackages,
-  getManagerPayments,
+  getManagerPopularPackages,
 } from "@/components/dashboard/manager/api";
 import type {
+  ManagerAnalyticsOverview,
   ManagerBooking,
+  ManagerBookingStatusAnalytics,
+  ManagerMonthlyRevenueAnalytics,
   ManagerPackage,
-  ManagerPayment,
+  ManagerPopularPackageAnalytics,
 } from "@/components/dashboard/manager/types";
 import {
   ArrowRight,
@@ -37,12 +44,18 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatCurrency, formatDate, shortId } from "@/components/dashboard/manager/utils";
+import {
+  buildMonthlyRevenueSeries,
+  formatCurrency,
+  formatDate,
+  shortId,
+} from "@/components/dashboard/manager/utils";
 import {
   BookingStatusBadge,
   ErrorState,
   LoadingState,
   PageHeader,
+  PaymentStatusBadge,
   StatCard,
 } from "@/components/dashboard/manager/ui";
 
@@ -63,60 +76,55 @@ const TOOLTIP_STYLE = {
   color: "#e4e4e7",
 };
 
-function buildRevenueSeries(payments: ManagerPayment[]) {
-  const now = new Date();
-  const months: { key: string; label: string; revenue: number }[] = [];
-
-  for (let index = 5; index >= 0; index -= 1) {
-    const date = new Date(now.getFullYear(), now.getMonth() - index, 1);
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
-      2,
-      "0"
-    )}`;
-
-    months.push({
-      key,
-      label: date.toLocaleDateString("en-US", { month: "short" }),
-      revenue: 0,
-    });
-  }
-
-  payments
-    .filter((payment) => payment.status === "Paid")
-    .forEach((payment) => {
-      const date = new Date(payment.paidAt || payment.createdAt);
-
-      if (Number.isNaN(date.getTime())) return;
-
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
-        2,
-        "0"
-      )}`;
-      const month = months.find((entry) => entry.key === key);
-
-      if (month) {
-        month.revenue += Number(payment.amount || 0);
-      }
-    });
-
-  return months;
-}
-
 export default function ManagerOverviewPage() {
   const [packages, setPackages] = useState<ManagerPackage[]>([]);
   const [bookings, setBookings] = useState<ManagerBooking[]>([]);
-  const [payments, setPayments] = useState<ManagerPayment[]>([]);
+  const [analytics, setAnalytics] = useState<ManagerAnalyticsOverview | null>(
+    null
+  );
+  const [monthlyRevenue, setMonthlyRevenue] = useState<
+    ManagerMonthlyRevenueAnalytics[]
+  >([]);
+  const [bookingStatus, setBookingStatus] = useState<
+    ManagerBookingStatusAnalytics[]
+  >([]);
+  const [popularPackages, setPopularPackages] = useState<
+    ManagerPopularPackageAnalytics[]
+  >([]);
+  const [awaitingPayments, setAwaitingPayments] = useState<ManagerBooking[]>(
+    []
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const fetchDashboardData = useCallback(async () => {
-    const [packageData, bookingData, paymentData] = await Promise.all([
+    const [
+      packageData,
+      bookingData,
+      analyticsData,
+      monthlyRevenueData,
+      bookingStatusData,
+      popularPackagesData,
+      awaitingPaymentsData,
+    ] = await Promise.all([
       getManagerPackages(),
       getManagerBookings(),
-      getManagerPayments(),
+      getManagerAnalyticsOverview(),
+      getManagerMonthlyRevenue(),
+      getManagerBookingStatusDistribution(),
+      getManagerPopularPackages(),
+      getManagerAwaitingPayments(),
     ]);
 
-    return { packageData, bookingData, paymentData };
+    return {
+      packageData,
+      bookingData,
+      analyticsData,
+      monthlyRevenueData,
+      bookingStatusData,
+      popularPackagesData,
+      awaitingPaymentsData,
+    };
   }, []);
 
   useEffect(() => {
@@ -124,14 +132,25 @@ export default function ManagerOverviewPage() {
 
     const load = async () => {
       try {
-        const { packageData, bookingData, paymentData } =
-          await fetchDashboardData();
+        const {
+          packageData,
+          bookingData,
+          analyticsData,
+          monthlyRevenueData,
+          bookingStatusData,
+          popularPackagesData,
+          awaitingPaymentsData,
+        } = await fetchDashboardData();
 
         if (cancelled) return;
 
         setPackages(packageData);
         setBookings(bookingData);
-        setPayments(paymentData);
+        setAnalytics(analyticsData);
+        setMonthlyRevenue(monthlyRevenueData);
+        setBookingStatus(bookingStatusData);
+        setPopularPackages(popularPackagesData);
+        setAwaitingPayments(awaitingPaymentsData);
       } catch (err) {
         console.error("Manager overview error:", err);
 
@@ -160,12 +179,23 @@ export default function ManagerOverviewPage() {
     setError("");
 
     try {
-      const { packageData, bookingData, paymentData } =
-        await fetchDashboardData();
+      const {
+        packageData,
+        bookingData,
+        analyticsData,
+        monthlyRevenueData,
+        bookingStatusData,
+        popularPackagesData,
+        awaitingPaymentsData,
+      } = await fetchDashboardData();
 
       setPackages(packageData);
       setBookings(bookingData);
-      setPayments(paymentData);
+      setAnalytics(analyticsData);
+      setMonthlyRevenue(monthlyRevenueData);
+      setBookingStatus(bookingStatusData);
+      setPopularPackages(popularPackagesData);
+      setAwaitingPayments(awaitingPaymentsData);
     } catch (err) {
       console.error("Manager overview error:", err);
       setError(
@@ -183,42 +213,26 @@ export default function ManagerOverviewPage() {
     return new Map(packages.map((pkg) => [String(pkg._id), pkg.name]));
   }, [packages]);
 
-  const totalBookings = bookings.length;
-  const pendingBookings = bookings.filter(
-    (booking) => booking.bookingStatus === "Pending"
-  ).length;
-  const confirmedBookings = bookings.filter(
-    (booking) => booking.bookingStatus === "Confirmed"
-  ).length;
-  const completedEvents = bookings.filter(
-    (booking) => booking.bookingStatus === "Completed"
-  ).length;
+  const totalBookings = analytics?.totalBookings ?? 0;
+  const pendingBookings = analytics?.pendingBookings ?? 0;
+  const confirmedBookings =
+    bookingStatus.find((entry) => entry._id === "Confirmed")?.totalBookings ??
+    0;
+  const completedEvents = analytics?.completedBookings ?? 0;
+  const totalRevenue = analytics?.totalRevenue ?? 0;
 
-  const paidPayments = payments.filter((payment) => payment.status === "Paid");
-  const totalRevenue = paidPayments.reduce(
-    (total, payment) => total + Number(payment.amount || 0),
-    0
+  const statusOverview = useMemo(
+    () =>
+      bookingStatus.map((entry) => ({
+        name: entry._id,
+        value: Number(entry.totalBookings || 0),
+      })),
+    [bookingStatus]
   );
 
-  const statusOverview = useMemo(() => {
-    const counts = new Map<string, number>();
-
-    bookings.forEach((booking) => {
-      counts.set(
-        booking.bookingStatus,
-        (counts.get(booking.bookingStatus) || 0) + 1
-      );
-    });
-
-    return Array.from(counts.entries()).map(([name, value]) => ({
-      name,
-      value,
-    }));
-  }, [bookings]);
-
   const revenueSeries = useMemo(
-    () => buildRevenueSeries(payments),
-    [payments]
+    () => buildMonthlyRevenueSeries(monthlyRevenue),
+    [monthlyRevenue]
   );
 
   const recentBookings = useMemo(() => {
@@ -382,7 +396,7 @@ export default function ManagerOverviewPage() {
                   </span>
                 </div>
 
-                {paidPayments.length === 0 ? (
+                {monthlyRevenue.length === 0 ? (
                   <div className="mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-zinc-700 py-12 text-center">
                     <TrendingUp size={38} className="text-slate-600" />
                     <p className="mt-3 text-sm text-slate-400">
@@ -464,6 +478,159 @@ export default function ManagerOverviewPage() {
                   </div>
                 )}
               </div>
+            </div>
+
+            {/* Popular Packages */}
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-6">
+              <div>
+                <h2 className="text-lg font-semibold text-white">
+                  Popular Catering Packages
+                </h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  Your most booked catering packages.
+                </p>
+              </div>
+
+              {popularPackages.length === 0 ? (
+                <div className="mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-zinc-700 py-12 text-center">
+                  <Package size={38} className="text-slate-600" />
+                  <p className="mt-3 text-sm text-slate-400">
+                    Package booking insights will appear here.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-6 overflow-x-auto">
+                  <table className="w-full min-w-[520px] text-left">
+                    <thead>
+                      <tr className="border-b border-zinc-800 text-sm text-slate-400">
+                        <th className="px-4 py-3 font-medium">Package</th>
+                        <th className="px-4 py-3 font-medium">Price / Person</th>
+                        <th className="px-4 py-3 text-right font-medium">
+                          Bookings
+                        </th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {popularPackages.map((entry) => (
+                        <tr
+                          key={String(entry.packageId)}
+                          className="border-b border-zinc-800/70 text-sm last:border-0"
+                        >
+                          <td className="px-4 py-4 font-medium text-white">
+                            {entry.package?.name ||
+                              `Package #${shortId(
+                                String(entry.packageId),
+                                6
+                              )}`}
+                          </td>
+
+                          <td className="px-4 py-4 text-slate-300">
+                            {entry.package
+                              ? formatCurrency(entry.package.pricePerPerson)
+                              : "Not available"}
+                          </td>
+
+                          <td className="px-4 py-4 text-right font-semibold text-white">
+                            {Number(entry.totalBookings || 0)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Awaiting Payments */}
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-6">
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div>
+                  <h2 className="text-lg font-semibold text-white">
+                    Completed Bookings Awaiting Payment
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-400">
+                    Completed events whose payment has not been verified yet.
+                  </p>
+                </div>
+
+                <Link
+                  href="/dashboard/manager/payments"
+                  className="flex items-center gap-2 text-sm font-medium text-teal-400 hover:text-teal-300"
+                >
+                  View Payments <ArrowRight size={17} />
+                </Link>
+              </div>
+
+              {awaitingPayments.length === 0 ? (
+                <div className="mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-zinc-700 py-12 text-center">
+                  <Clock size={38} className="text-slate-600" />
+                  <p className="mt-3 text-sm text-slate-400">
+                    No completed bookings are awaiting payment.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-6 overflow-x-auto">
+                  <table className="w-full min-w-[760px] text-left">
+                    <thead>
+                      <tr className="border-b border-zinc-800 text-sm text-slate-400">
+                        <th className="px-4 py-3 font-medium">Booking ID</th>
+                        <th className="px-4 py-3 font-medium">Package</th>
+                        <th className="px-4 py-3 font-medium">Event Date</th>
+                        <th className="px-4 py-3 font-medium">Amount</th>
+                        <th className="px-4 py-3 font-medium">
+                          Payment Status
+                        </th>
+                        <th className="px-4 py-3 text-right font-medium">
+                          Details
+                        </th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {awaitingPayments.map((booking) => (
+                        <tr
+                          key={booking._id}
+                          className="border-b border-zinc-800/70 text-sm last:border-0"
+                        >
+                          <td className="px-4 py-4 font-medium text-white">
+                            #{shortId(booking._id, 6)}
+                          </td>
+
+                          <td className="px-4 py-4 text-slate-300">
+                            {packageNames.get(String(booking.packageId)) ||
+                              `Package #${shortId(booking.packageId, 6)}`}
+                          </td>
+
+                          <td className="px-4 py-4 text-slate-300">
+                            {formatDate(booking.eventDate)}
+                          </td>
+
+                          <td className="px-4 py-4 text-slate-300">
+                            {formatCurrency(booking.totalAmount)}
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <PaymentStatusBadge
+                              status={booking.paymentStatus}
+                            />
+                          </td>
+
+                          <td className="px-4 py-4 text-right">
+                            <Link
+                              href={`/dashboard/manager/bookings/${booking._id}`}
+                              className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-400 transition hover:text-teal-300"
+                            >
+                              View
+                              <ArrowRight size={15} />
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
 
             {/* Recent Bookings */}

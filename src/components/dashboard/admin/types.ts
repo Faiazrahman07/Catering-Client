@@ -76,6 +76,40 @@ export interface AdminPayment {
   paymentMethod?: string;
 }
 
+export interface AdminStatistics {
+  totalUsers: number;
+  totalCustomers: number;
+  totalManagers: number;
+  totalPackages: number;
+  totalBookings: number;
+  totalRevenue: number;
+  totalCompletedEvents: number;
+}
+
+export interface AdminMonthlyRevenue {
+  _id: string;
+  totalRevenue: number;
+  totalPayments: number;
+}
+
+export interface AdminBookingStatusAnalytics {
+  _id: string;
+  totalBookings: number;
+}
+
+export interface AdminPopularPackageAnalytics {
+  packageId: string;
+  package: AdminPackage | null;
+  totalBookings: number;
+}
+
+export interface AdminManagerBookingAnalytics {
+  managerId: string;
+  managerName?: string;
+  managerEmail?: string;
+  totalBookings: number;
+}
+
 export interface CategoryPayload {
   name: string;
   description: string;

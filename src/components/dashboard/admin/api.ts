@@ -1,9 +1,14 @@
 import { authClient } from "@/lib/auth-client";
 import type {
   AdminBooking,
+  AdminBookingStatusAnalytics,
   AdminCategory,
+  AdminManagerBookingAnalytics,
+  AdminMonthlyRevenue,
   AdminPackage,
   AdminPayment,
+  AdminPopularPackageAnalytics,
+  AdminStatistics,
   AdminUser,
   ApiResponse,
   CategoryPayload,
@@ -149,6 +154,74 @@ export async function getAdminBookings(): Promise<AdminBooking[]> {
 
 export async function getAdminPayments(): Promise<AdminPayment[]> {
   const result = await apiRequest<AdminPayment[]>("/api/payments/all-payments");
+  return asArray(result.data);
+}
+
+const EMPTY_ADMIN_STATISTICS: AdminStatistics = {
+  totalUsers: 0,
+  totalCustomers: 0,
+  totalManagers: 0,
+  totalPackages: 0,
+  totalBookings: 0,
+  totalRevenue: 0,
+  totalCompletedEvents: 0,
+};
+
+export async function getAdminStatistics(): Promise<AdminStatistics> {
+  const result = await apiRequest<AdminStatistics>("/api/admin/statistics");
+  const data = result.data;
+
+  if (!data) return EMPTY_ADMIN_STATISTICS;
+
+  return {
+    totalUsers: Number(data.totalUsers ?? 0),
+    totalCustomers: Number(data.totalCustomers ?? 0),
+    totalManagers: Number(data.totalManagers ?? 0),
+    totalPackages: Number(data.totalPackages ?? 0),
+    totalBookings: Number(data.totalBookings ?? 0),
+    totalRevenue: Number(data.totalRevenue ?? 0),
+    totalCompletedEvents: Number(data.totalCompletedEvents ?? 0),
+  };
+}
+
+export async function getAdminMonthlyRevenue(): Promise<AdminMonthlyRevenue[]> {
+  const result = await apiRequest<AdminMonthlyRevenue[]>(
+    "/api/admin/analytics/monthly-revenue"
+  );
+  return asArray(result.data);
+}
+
+export async function getAdminBookingStatus(): Promise<
+  AdminBookingStatusAnalytics[]
+> {
+  const result = await apiRequest<AdminBookingStatusAnalytics[]>(
+    "/api/admin/analytics/booking-status"
+  );
+  return asArray(result.data);
+}
+
+export async function getAdminPopularPackages(): Promise<
+  AdminPopularPackageAnalytics[]
+> {
+  const result = await apiRequest<AdminPopularPackageAnalytics[]>(
+    "/api/admin/analytics/popular-packages"
+  );
+  return asArray(result.data);
+}
+
+export async function getAdminManagerBookings(): Promise<
+  AdminManagerBookingAnalytics[]
+> {
+  const result = await apiRequest<AdminManagerBookingAnalytics[]>(
+    "/api/admin/analytics/manager-bookings"
+  );
+  return asArray(result.data);
+}
+
+export async function getAdminAwaitingPayments(): Promise<AdminBooking[]> {
+  const result = await apiRequest<AdminBooking[]>(
+    "/api/admin/analytics/awaiting-payments"
+  );
   return asArray(result.data);
 }
 

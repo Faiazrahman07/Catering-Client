@@ -1,7 +1,12 @@
 import type { AdminBooking, AdminPackage, AdminPayment } from "./types";
 import { getFriendlyErrorMessage } from "@/lib/api-error";
 
-export { formatCurrency, formatDate, shortId } from "@/components/dashboard/manager/utils";
+export {
+  buildMonthlyRevenueSeries,
+  formatCurrency,
+  formatDate,
+  shortId,
+} from "@/components/dashboard/manager/utils";
 
 export function getErrorMessage(error: unknown, fallback: string): string {
   return getFriendlyErrorMessage(error, fallback);
@@ -145,43 +150,4 @@ export function getBookingFlags(
   }
 
   return flags;
-}
-
-export function buildRevenueSeries(payments: AdminPayment[]) {
-  const now = new Date();
-  const months: { key: string; label: string; revenue: number }[] = [];
-
-  for (let index = 5; index >= 0; index -= 1) {
-    const date = new Date(now.getFullYear(), now.getMonth() - index, 1);
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
-      2,
-      "0"
-    )}`;
-
-    months.push({
-      key,
-      label: date.toLocaleDateString("en-US", { month: "short" }),
-      revenue: 0,
-    });
-  }
-
-  payments
-    .filter((payment) => payment.status === "Paid")
-    .forEach((payment) => {
-      const date = new Date(payment.paidAt || payment.createdAt);
-
-      if (Number.isNaN(date.getTime())) return;
-
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
-        2,
-        "0"
-      )}`;
-      const month = months.find((entry) => entry.key === key);
-
-      if (month) {
-        month.revenue += Number(payment.amount || 0);
-      }
-    });
-
-  return months;
 }

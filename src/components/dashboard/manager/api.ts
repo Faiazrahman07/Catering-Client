@@ -3,9 +3,13 @@ import { authClient } from "@/lib/auth-client";
 import type {
   ApiResponse,
   Category,
+  ManagerAnalyticsOverview,
   ManagerBooking,
+  ManagerBookingStatusAnalytics,
+  ManagerMonthlyRevenueAnalytics,
   ManagerPackage,
   ManagerPayment,
+  ManagerPopularPackageAnalytics,
   PackagePayload,
 } from "./types";
 
@@ -130,6 +134,69 @@ export async function updateManagerBookingStatus(
 export async function getManagerPayments(): Promise<ManagerPayment[]> {
   const result = await apiRequest<ManagerPayment[]>(
     "/api/payments/manager-payments"
+  );
+
+  return Array.isArray(result.data) ? result.data : [];
+}
+
+export async function getManagerAnalyticsOverview(): Promise<ManagerAnalyticsOverview> {
+  const result = await apiRequest<ManagerAnalyticsOverview>(
+    "/api/bookings/manager-analytics"
+  );
+  const data = result.data;
+
+  return {
+    managerId: data?.managerId ?? "",
+    totalBookings: Number(data?.totalBookings ?? 0),
+    totalRevenue: Number(data?.totalRevenue ?? 0),
+    completedBookings: Number(data?.completedBookings ?? 0),
+    pendingBookings: Number(data?.pendingBookings ?? 0),
+    awaitingPaymentsCount: Number(data?.awaitingPaymentsCount ?? 0),
+    bookingStatusDistribution: Array.isArray(data?.bookingStatusDistribution)
+      ? data.bookingStatusDistribution
+      : [],
+    monthlyRevenue: Array.isArray(data?.monthlyRevenue)
+      ? data.monthlyRevenue
+      : [],
+    popularPackages: Array.isArray(data?.popularPackages)
+      ? data.popularPackages
+      : [],
+  };
+}
+
+export async function getManagerMonthlyRevenue(): Promise<
+  ManagerMonthlyRevenueAnalytics[]
+> {
+  const result = await apiRequest<ManagerMonthlyRevenueAnalytics[]>(
+    "/api/bookings/manager-analytics/monthly-revenue"
+  );
+
+  return Array.isArray(result.data) ? result.data : [];
+}
+
+export async function getManagerBookingStatusDistribution(): Promise<
+  ManagerBookingStatusAnalytics[]
+> {
+  const result = await apiRequest<ManagerBookingStatusAnalytics[]>(
+    "/api/bookings/manager-analytics/booking-status"
+  );
+
+  return Array.isArray(result.data) ? result.data : [];
+}
+
+export async function getManagerPopularPackages(): Promise<
+  ManagerPopularPackageAnalytics[]
+> {
+  const result = await apiRequest<ManagerPopularPackageAnalytics[]>(
+    "/api/bookings/manager-analytics/popular-packages"
+  );
+
+  return Array.isArray(result.data) ? result.data : [];
+}
+
+export async function getManagerAwaitingPayments(): Promise<ManagerBooking[]> {
+  const result = await apiRequest<ManagerBooking[]>(
+    "/api/bookings/manager-analytics/awaiting-payments"
   );
 
   return Array.isArray(result.data) ? result.data : [];

@@ -70,6 +70,36 @@ export function shortId(value?: string, length = 8): string {
   return text.length > length ? text.slice(-length) : text;
 }
 
+export function buildMonthlyRevenueSeries(
+  rows: Array<{ _id: string; totalRevenue: number }>
+): { key: string; label: string; revenue: number }[] {
+  const revenueByMonth = new Map<string, number>();
+
+  rows.forEach((row) => {
+    if (!row?._id) return;
+    revenueByMonth.set(String(row._id), Number(row.totalRevenue || 0));
+  });
+
+  const now = new Date();
+  const series: { key: string; label: string; revenue: number }[] = [];
+
+  for (let index = 5; index >= 0; index -= 1) {
+    const date = new Date(now.getFullYear(), now.getMonth() - index, 1);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
+      2,
+      "0"
+    )}`;
+
+    series.push({
+      key,
+      label: date.toLocaleDateString("en-US", { month: "short" }),
+      revenue: revenueByMonth.get(key) ?? 0,
+    });
+  }
+
+  return series;
+}
+
 export function packageToPayload(pkg: ManagerPackage): PackagePayload {
   return {
     name: pkg.name,

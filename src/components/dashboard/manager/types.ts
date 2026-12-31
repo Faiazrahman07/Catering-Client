@@ -60,6 +60,35 @@ export interface ManagerPayment {
   failureReason?: string;
 }
 
+export interface ManagerMonthlyRevenueAnalytics {
+  _id: string;
+  totalRevenue: number;
+  totalPayments: number;
+}
+
+export interface ManagerBookingStatusAnalytics {
+  _id: string;
+  totalBookings: number;
+}
+
+export interface ManagerPopularPackageAnalytics {
+  packageId: string;
+  package: ManagerPackage | null;
+  totalBookings: number;
+}
+
+export interface ManagerAnalyticsOverview {
+  managerId: string;
+  totalBookings: number;
+  totalRevenue: number;
+  completedBookings: number;
+  pendingBookings: number;
+  awaitingPaymentsCount: number;
+  bookingStatusDistribution: ManagerBookingStatusAnalytics[];
+  monthlyRevenue: ManagerMonthlyRevenueAnalytics[];
+  popularPackages: ManagerPopularPackageAnalytics[];
+}
+
 export interface PackagePayload {
   name: string;
   description: string;
